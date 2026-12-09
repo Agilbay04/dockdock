@@ -1,0 +1,131 @@
+# dockdock
+
+A mouse-enabled terminal dashboard for Docker containers, Compose projects, images, volumes and networks. One Go binary, no browser, web server or background service. Communication is **dockdock → Docker CLI → your selected Docker daemon**; dockdock does not use a Docker SDK or install Docker.
+
+## Install and run
+
+The first release version is **1.0.0**. Release preparation is local; no downloadable release assets are published yet. The intended repository is https://github.com/Agilbay04/dockdock. Until assets are published, use only a trusted locally supplied binary/archive. See [INSTALL.md](INSTALL.md) for Linux/macOS/Windows architecture selection, offline installation, checksums, PATH setup, upgrades and uninstall. End users do **not** need Go or a repository clone.
+
+```sh
+dockdock --version
+dockdock --check
+dockdock
+```
+
+Requires Docker CLI on PATH, access to a running engine, and an interactive terminal. Compose actions also require the `docker compose` plugin. Help/version work without Docker. Minimum dashboard size: **76×22**; **144×42 or larger** is recommended. Full confirmation text must fit before an operation can execute.
+
+Linux/amd64 has local runtime coverage. macOS/Windows and other architectures remain native-runtime verification targets, not certified platforms merely because binaries cross-compile. Assets are unsigned; macOS assets are not notarized. Windows private registry persistence and filesystem behavior need native review; no Unix privacy checks have been weakened.
+
+## Workflows
+
+| Section | Operations |
+| --- | --- |
+| Containers | List/filter/inspect existing containers; start/stop/restart, pause/unpause, rename, interactive Exec/Shell, opt-in logs/stats, non-force removal. **No Create/Run-new container flow.** |
+| Compose | Discover existing projects; Up/Down, start/stop/restart, pull/build, Ps/logs, interactive service Exec, explicit local-source association, Unregister, source preview/edit. |
+| Images | Inspect, pull/push, local build, tag, history, exact-reference removal. |
+| Volumes | Inspect, create with explicit driver/options, remove. |
+| Networks | Inspect, create, connect/disconnect containers, remove; built-in networks are protected. |
+
+Click **Actions** for the selected section's operations. Image Pull/Build and volume/network Create need no selected row. Registry operations reuse Docker authentication; dockdock does not implement login. **Disk Usage**, below Help in the sidebar or browse-only `g`, opens a read-only `docker system df` summary with Refresh, scrolling and Close; it never prunes. Docker's sizes/reclaimable values are not a host-capacity estimate.
+
+Container lifecycle, health and ports are separate: running does not mean healthy. Health includes healthy/unhealthy/starting/no-healthcheck/unknown; ports retain host IP, port and protocol, with exposed-only distinguished from unavailable metadata. Image usage matches exact full image IDs across all containers, including stopped containers; incomplete collection means **Unknown**, never Unused. These non-atomic observations are not removal guarantees. Refresh/reopen details to update snapshots.
+
+## Compose source: read, edit, save, apply separately
+
+For an existing discovered project, click **Source**, choose Preview/Edit in Actions, or press `e`. Opening the picker shows ordered file paths, not raw contents. Explicit **Preview** opts into bounded raw text, which can contain secrets. Remote daemon paths may not exist locally: the picker reports unavailable source instead of inventing content. **Attach existing** lets you approve an existing absolute local directory and an ordered JSON filename array such as `["compose.yaml","override.yaml"]`; it creates no Docker project and never runs Up.
+
+Preview → **Edit** opens a multiline UTF-8 editor with display-only best-effort YAML/JSON syntax coloring. No `.env` is read, variables are not expanded, and highlighting is not Compose schema validation. Paste, arrows, Home/End, Ctrl+Home/End and whole-grapheme deletion support Unicode and CRLF. Tab/Shift+Tab moves focus among text, Save and Cancel; visible focus and line/column identify the active control.
+
+**Save is explicit**: click Save, focus Save and Enter, or press Ctrl+S. Saving does not run Up, restart or rebuild. Esc/Cancel requests close; dirty text asks whether to discard, defaulting to keeping edits. Source Ctrl+C also requests guarded close. Apply lifecycle changes separately after reviewing their confirmation.
+
+### Source safety and local metadata
+
+- Existing source files must be local regular non-symlink UTF-8 files, at most **256 KiB**. Symlinked/unavailable paths need a materialized local copy. Save validates one YAML mapping document, not Compose semantics.
+- Reads/saves authorize the captured project, pinned endpoint, directory and **ordered file list** against fresh discovery or an explicit private binding. Merely displaying a daemon-label path does not authorize reading it.
+- Save preserves Unix permission bits, uses a private same-directory temporary file and atomic replacement, and rechecks fingerprint, file identity and source binding. Conflicts keep dirty text; no-op Save preserves the inode. This is not hostile-writer compare-and-swap. Ownership, ACLs and xattrs are not migrated; avoid concurrent replacement of source files/directories.
+- Explicit associations store only approved name/endpoint/path metadata, not YAML, `.env`, buffers or operation inputs. The file is `dockdock/projects.json` under `$XDG_CONFIG_HOME` or the OS user-config directory. Startup lookup is read-only; approved associations remain after Down. Private Unix `0600` validation is retained; Windows ACL/native persistence is unverified.
+
+## Compose Attach/Create
+
+Two separate Compose actions are available; neither starts Docker resources:
+
+- **Attach directory** / browse-only `A`: approve a project name, an existing absolute local directory and ordered existing Compose files, without needing a running/discovered project. Store only the private binding; never run Up automatically. This is distinct from attaching replacement local files to an already selected discovered project.
+- **Create Compose** / browse-only `n`: review a project name and a **new, nonexistent directory** beneath an existing trusted parent; approval opens the syntax-highlighted multiline editor directly. No directory/file is written until explicit **Save**. Save creates the approved local directory and `compose.yaml`, plus private binding metadata; cancel/discard before Save leaves nothing. Review partial-save errors rather than assuming rollback. No Up, pull or build follows Save.
+
+### Absolute directory input examples
+
+Enter or paste the **literal full local path**, without shell quotes. The directory inputs do not expand `~`, `$HOME`, environment variables or shell expressions. Spaces are accepted as part of the path; for example `/home/alex/projects/demo stack`. Examples are hints only, never prefilled values or instructions to create a directory.
+
+| Local OS | Absolute directory example |
+| --- | --- |
+| Linux | `/home/alex/projects/demo-stack` |
+| macOS | `/Users/alex/projects/demo-stack` |
+| Windows | `C:\Users\alex\projects\demo-stack` |
+
+For **Attach directory** and selected-project **Source → Attach existing**, the directory and selected Compose files must already exist locally; symlink parents are rejected. For **Create Compose**, the parent must already exist and the target directory must not exist. Nothing is created from a hint or from Review; the approved draft requires explicit editor Save. These are native-OS path examples, not a claim of native macOS/Windows runtime verification.
+
+### Unregister is not Down
+
+Select a registered Compose row, then click **Unregister** (toolbar or Actions), press browse-only `d`, or press Delete. Review the captured project/directory and choose **OK / Cancel**, default Cancel. **Unregister removes only that exact private registration for the selected endpoint**. It does not delete Compose files, directories, containers, networks, images or volumes, and never invokes Docker Up/Down or removal commands. Other registrations are preserved; an empty private registry is retained.
+
+Broken registrations can be unregistered even if their directory/files are missing or their YAML is invalid. Running projects can also be unregistered: Docker discovery may keep the row visible, now **discovered**, without an explicit private association. A discovered-only project has no private registration to remove; dockdock explains this instead of inventing one. A changed endpoint, binding or registry requires a fresh review.
+
+**Down** is separate: it stops/removes the project's Docker containers/networks while preserving volumes, images, orphans and the private registration. Containers remain existing-only with no Create/Run-new action. New Compose drafts do not write files until Save, and source operations never imply Up.
+
+## Keyboard and mouse
+
+Click sidebar rows, resource rows, buttons, forms and dialogs. Row actions bind the rendered stable identity, not a new row index after refresh.
+
+| Scope | Keys |
+| --- | --- |
+| Browse | ↑/↓ or k/j select; Tab/Shift+Tab switch sections; `1` Containers, `2` Compose, `3` Images, `4` Volumes, `5` Networks |
+| Common | `/` search; Enter inspect; `a` Actions; `r` refresh; `?` scrollable Help; `g` Disk Usage; `q` / Ctrl+C quit outside inputs/source |
+| Containers | `s/S/R` start/stop/restart, `d` / Delete remove stopped, `l` logs, `t` stats, `x` Exec |
+| Compose | `d` / Delete Unregister (metadata only), `A` Attach directory, `n` Create Compose, `u/D` Up/Down, `p` Ps, `l` logs, `x` service Exec, `e` Source, `s/S/R` start/stop/restart, `P/B` pull/build |
+| Images | `p` or `n` Pull, `h` History, `b` Build, `T` Tag, `P` Push, `d` / Delete remove exact reference |
+| Volumes / Networks | `n` Create; `d` / Delete Remove; Networks `c/C` connect/disconnect |
+| Output panes | ↑↓/jk, PgUp/PgDn, Home/End, mouse wheel; scrollbar track clicks page; Refresh/Close where offered |
+
+Search shows its focus: Enter/Tab accepts and blurs, Esc clears/blurs; a resource/sidebar/toolbar click blurs without clearing. Printable shortcuts remain text in focused inputs. Inputs support carets, middle insertion, Home/End, paste and horizontal scrolling; structured arguments are JSON arrays, not shell commands.
+
+Every mutation uses **OK / Cancel**, default Cancel. Keyboard focus—not mouse hover—determines Enter's action. Esc cancels; typing/paste cannot approve. Interactive Exec hands the terminal to Docker and restores the dashboard afterward; a confirmed shell inside a container is distinct from host-shell parsing.
+
+## Safety and privacy
+
+Docker commands use argv arrays, never a host shell. Endpoint precedence is explicit `--context`, `DOCKER_CONTEXT`, `DOCKER_HOST`, then active context. Requests pin endpoint/environment and refuse changed context definitions; concurrent external configuration changes can still race execution.
+
+No global prune, force removal or container volume deletion is requested. Running/unknown-state container removal is refused. Image deletion rechecks the exact displayed tag's full image ID. Compose Down preserves volumes, images, orphans and explicit source associations (`down --timeout 10`, no `--volumes`). Captured confirmations survive refresh and resist stale/double submission. Bounded, cancellable operations do not guarantee daemon-side rollback after timeout: refresh before retrying.
+
+Whitelisted resource details omit environment values, arbitrary labels and raw inspect documents. **Opt-in logs and raw Compose source may expose application secrets in terminal scrollback.** Build contexts and Compose files are executable user-selected inputs, not sandboxed content. Rendering sanitizes terminal controls; no sanitizer makes a Docker operation safe against a hostile daemon or unsafe workload. See [SECURITY.md](SECURITY.md).
+
+## Read-only CLI
+
+```sh
+dockdock --help
+dockdock --version
+dockdock --check
+dockdock --snapshot containers
+dockdock --snapshot images
+dockdock --snapshot volumes
+dockdock --snapshot networks
+dockdock --snapshot compose
+dockdock --context default --check
+```
+
+These modes need no TTY. Exit codes: 0 success, 1 runtime/readiness failure, 2 invalid arguments. Snapshots contain whitelisted resource JSON and metadata availability; logs/stats/details are bounded opt-in snapshots, not streams.
+
+## Development and CI
+
+From a source checkout, use Go matching `go.mod` on PATH:
+
+```sh
+go test -count=1 ./...
+go test -race -count=1 ./...
+go vet ./...
+go test ./internal/tui -run '^$' -bench BenchmarkDashboardRender -benchmem
+go build -trimpath -o bin/dockdock-next ./cmd/dockdock
+```
+
+Unit tests use injected backends/subprocesses and disposable files; no Docker daemon is required. CLI orchestration lives in `internal/app`, Docker operations and guarded source I/O in `internal/docker`, interaction/rendering in `internal/tui`; shared leaves are `internal/safetext` and `internal/buildinfo`. See `internal/README.md` for the architecture.
+
+The prepared Actions workflow checks formatting, tests/race/vet on Linux/macOS, secret scanning, vulnerability scanning, six-target cross-builds and temporary-destination installer smoke checks. Windows is explicitly **build/install smoke only**, pending native security-test/permission review; it is not a skipped green security suite. No hosted CI run or native macOS/Windows verification is claimed by local preparation. CI does not publish, tag, upload releases or require project secrets. See [CONTRIBUTING.md](CONTRIBUTING.md) for gates and [INSTALL.md](INSTALL.md) for local packaging.

@@ -1,0 +1,93 @@
+# Internal packages
+
+```text
+cmd/dockdock
+    └── app                 CLI flags, exit codes, snapshots, terminal startup
+        ├── tui             Bubble Tea model/update, views, mouse/focus/input,
+        │   │               source editor state, highlighting and rendering
+        │   └── docker      Backend contracts/data and Docker implementation
+        └── docker          Read-only CLI modes and backend construction
+
+app, tui ──> buildinfo       One application version, also read by release.py
+app, tui, docker ──> safetext Terminal-control sanitization (no I/O)
+```
+
+Imports only follow the arrows. `docker` never imports `app`, `tui`, Bubble Tea
+or Lip Gloss; `tui` never imports `app`. `architecture/packages_test.go` guards
+these ownership rules, and the Go compiler rejects import cycles.
+
+## Responsibilities
+
+- **`app`** is thin application/CLI orchestration. `RunCLI`, `OpenDocker`,
+  `DockerFactory`, `Snapshot` and `Version` remain its CLI-facing entrypoints.
+  It parses arguments, chooses a read-only mode or starts the terminal program,
+  translates errors to exit codes, and closes the model on exit. It does not
+  implement Docker execution, source-file persistence or terminal rendering.
+- **`docker`** owns endpoint resolution/pinning, bounded and cancellable process
+  execution, resource/metadata/disk-usage queries, operation preparation and
+  identity revalidation, Compose discovery/lifecycle, the private source-path
+  registry, and guarded raw Compose-file Read/Save. Backend data such as
+  `Resource`, `ComposeProject`, `Draft`, `Operation` and `ComposeDocument` live
+  here because both CLI and TUI consume the same backend values. No extra
+  domain framework or mirrored type aliases are needed. Operation seals,
+  source fingerprints and file identity remain private to the backend.
+- **`tui`** owns interaction state and rendering only: asynchronous model
+  messages, captured targets, search/forms, confirmations, source editor,
+  grapheme-safe input, the canvas, cached syntax colors, and pane scrollbars.
+  It invokes backend contracts, not a host shell. Interactive Exec still uses
+  Bubble Tea's terminal handoff with the backend-prepared Docker command.
+- **`safetext`** contains shared terminal-safe string transformations, without
+  Docker or UI dependencies. **`buildinfo`** contains the shared `1.0.0` version.
+
+Tests live alongside the package whose behavior they exercise. Mixed historical
+files were split by test responsibility; existing assertions were retained.
+Small package-local test fixtures use temporary files or injected executors,
+not real Docker mutations, user Compose files or environment files.
+
+## Docker communication and Down policy
+
+The runtime path is **dockdock → Docker CLI process → Docker daemon**. There is
+no dockdock background daemon/service and no Docker SDK. Endpoint selection and
+child environment are captured and validated by `docker`; commands use argv
+arrays, bounded output and cancellation, never a host shell.
+
+Compose **Down is unchanged**: `down --timeout 10`, without `-v`/`--volumes`,
+image removal or orphan removal. It preserves volumes and explicit local-source
+associations. This refactor adds no volume-deleting action. Source Preview,
+Edit and explicit Save remain separate from Up/Down and never apply changes.
+
+## Explicit local Compose workflows
+
+Containers remain existing-only. Compose additionally supports **Attach directory**
+(`A`) and **Create Compose** (`n`) in Actions and as mouse controls. This policy
+supersedes the earlier Compose existing-only restriction; selected-project
+Source → Attach existing remains a separate fixed-target association workflow.
+
+- Attach directory accepts a project name, existing clean absolute directory,
+  and 1–16 ordered existing regular files (default `["compose.yaml"]`). It rejects
+  symlink parents, records only approved paths plus endpoint identity in the
+  private 0600 registry, and lists local bindings even without daemon resources.
+  Fresh discovery rejects duplicate project names; approval rechecks the endpoint,
+  source fingerprints, directory and registry state.
+- Create Compose accepts a name and a new clean absolute directory whose parent
+  already exists. Review displays the exact directory/file scope and defaults to
+  Cancel. Approval opens the syntax-colored editor immediately with the safe
+  in-memory draft `services: {}`. It creates **nothing** until explicit Save.
+- The new-file editor carries a backend-private approved Create capability rather
+  than claiming live daemon discovery. Save rechecks its sealed operation,
+  endpoint, parent inode, name availability, absent directory and registry state;
+  creates only one directory (0700) and `compose.yaml` (0600) exclusively; validates
+  bounded UTF-8 YAML; and publishes the explicit private source binding. Successful
+  readback transitions to the ordinary guarded existing-file editor.
+- Discard before first Save leaves no directory, file or registry record. On
+  pre-publication failure, cleanup removes only the exact owned file inode and
+  empty owned directory, never recursively. Moved/replaced directories and uncertain
+  post-publication failures are reported as partial outcomes, not false rollback.
+  Multiple filesystem objects and registry persistence are not crash-atomic;
+  same-user hostile concurrent filesystem changes are outside a transactional
+  filesystem guarantee. No contents, environment values or secrets enter metadata.
+
+The backend remains Docker CLI-based; SDK migration is deferred to the next
+release. Local Attach/Create/Save never runs Up, pull, build or another Docker
+mutation. All Go workflow tests use isolated temporary filesystem fixtures and
+injected read-only Docker executors.

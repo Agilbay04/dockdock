@@ -1,0 +1,16 @@
+/bin/
+/dist/
+/coverage.out
+*.test
+__pycache__/
+*.pyc
+/VERIFICATION.md
+.env
+.env.*
+!.env.example
+*.log
+/logs/
+*.pem
+*.key
+.DS_Store
+Thumbs.db
