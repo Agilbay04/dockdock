@@ -11,13 +11,12 @@ import (
 )
 
 func TestComposeOperationMatrixAndDownToUpPersistence(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	ep := Endpoint{Host: "unix:///example.test"}
 	dir := t.TempDir()
 	file := filepath.Join(dir, "compose.yaml")
 	os.WriteFile(file, []byte("services: {}\n"), 0600)
 	files, _ := json.Marshal([]string{file})
-	path, _ := RegistryPath()
+	path := filepath.Join(t.TempDir(), "private", "projects.json")
 	store := &Registry{Path: path}
 	runner := &recordingRunner{}
 	d := Docker{Exec: runner, Endpoint: ep, Store: store}

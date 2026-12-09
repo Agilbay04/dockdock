@@ -10,14 +10,10 @@ import (
 )
 
 func TestComposeRegistrationPrivateMetadataSurvivesReload(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	path, err := RegistryPath()
-	if err != nil {
-		t.Fatal(err)
-	}
+	path := filepath.Join(t.TempDir(), "private", "projects.json")
 	store := &Registry{Path: path}
-	project := ComposeProject{Name: "demo-web", Directory: t.TempDir(), Files: []string{"/example.test/compose.yaml"}, Endpoint: "endpoint", Registered: true}
-	if err = store.Register(context.Background(), project); err != nil {
+	project := ComposeProject{Name: "demo-web", Directory: t.TempDir(), Files: []string{filepath.Join(t.TempDir(), "compose.yaml")}, Endpoint: "endpoint", Registered: true}
+	if err := store.Register(context.Background(), project); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err := (&Registry{Path: path}).Read()
@@ -37,8 +33,8 @@ func TestComposeRegistrationPrivateMetadataSurvivesReload(t *testing.T) {
 	if strings.Contains(string(b), "Env") || strings.Contains(string(b), "Command") {
 		t.Fatal("non-metadata storage")
 	}
-	project.Files = []string{"/example.test/new.yaml"}
-	if err = store.Register(context.Background(), project); err != nil {
+	project.Files = []string{filepath.Join(project.Directory, "new.yaml")}
+	if err := store.Register(context.Background(), project); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err = store.Read()

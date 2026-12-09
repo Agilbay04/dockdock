@@ -8,8 +8,14 @@ import (
 )
 
 func TestRegistryUsesOnlyApplicationNamespaceWithoutStartupWrite(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", dir)
+	root := isolateUserConfig(t)
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if relative, err := filepath.Rel(root, dir); err != nil || !filepath.IsLocal(relative) {
+		t.Fatalf("refusing config outside disposable fixture: %q (%v)", dir, err)
+	}
 	want := filepath.Join(dir, "dockdock", "projects.json")
 	path, err := RegistryPath()
 	if err != nil || path != want {
@@ -19,9 +25,13 @@ func TestRegistryUsesOnlyApplicationNamespaceWithoutStartupWrite(t *testing.T) {
 		t.Fatal("startup created config")
 	}
 	other := filepath.Join(dir, "other-application", "projects.json")
-	os.MkdirAll(filepath.Dir(other), 0700)
+	if err := os.MkdirAll(filepath.Dir(other), 0700); err != nil {
+		t.Fatal(err)
+	}
 	original := []byte(`{"version":1,"projects":[]}`)
-	os.WriteFile(other, original, 0600)
+	if err := os.WriteFile(other, original, 0600); err != nil {
+		t.Fatal(err)
+	}
 	path, err = RegistryPath()
 	if err != nil || path != want {
 		t.Fatal("registry namespace must remain dockdock", path, err)
@@ -30,14 +40,24 @@ func TestRegistryUsesOnlyApplicationNamespaceWithoutStartupWrite(t *testing.T) {
 	if _, err = store.Read(); err != nil {
 		t.Fatal(err)
 	}
-	after, _ := os.ReadFile(other)
+	if _, err := os.Stat(filepath.Dir(want)); !os.IsNotExist(err) {
+		t.Fatal("reading absent registry created config", err)
+	}
+	after, err := os.ReadFile(other)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !bytes.Equal(original, after) {
 		t.Fatal("startup rewrote unrelated registry")
 	}
-	os.MkdirAll(filepath.Dir(want), 0700)
-	os.WriteFile(want, original, 0600)
-	path, _ = RegistryPath()
-	if path != want {
+	if err := os.MkdirAll(filepath.Dir(want), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(want, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	path, err = RegistryPath()
+	if err != nil || path != want {
 		t.Fatal("new config precedence", path)
 	}
 }

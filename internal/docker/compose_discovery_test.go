@@ -28,14 +28,15 @@ func (r *composeRunner) Run(_ context.Context, a ...string) ([]byte, error) {
 }
 
 func TestComposeDiscoveryMergesExplicitDownProjectsAndLabelPaths(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	dir := t.TempDir()
 	file := filepath.Join(dir, "compose.yaml")
 	os.WriteFile(file, []byte("services: {}\n"), 0600)
 	ep := Endpoint{Host: "unix:///example.test"}
-	path, _ := RegistryPath()
+	path := filepath.Join(t.TempDir(), "private", "projects.json")
 	store := &Registry{Path: path}
-	store.Register(context.Background(), ComposeProject{Name: "demo-web", Directory: dir, Files: []string{file}, Endpoint: ep.Identity(), Registered: true})
+	if err := store.Register(context.Background(), ComposeProject{Name: "demo-web", Directory: dir, Files: []string{file}, Endpoint: ep.Identity(), Registered: true}); err != nil {
+		t.Fatal(err)
+	}
 	runner := &composeRunner{compose: `[{"Name":"sample-worker","Status":"running(1)","ConfigFiles":"/example.test/remote/compose.yaml"}]`, labels: `{"Project":"sample-worker","Directory":"/example.test/remote","Files":"/example.test/remote/compose.yaml"}`}
 	d := Docker{Exec: runner, Endpoint: ep, Store: store}
 	rows, err := d.List(context.Background(), Compose)

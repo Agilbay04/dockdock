@@ -75,6 +75,16 @@ class ArchiveTests(unittest.TestCase):
                     self.mod.read_payload(path)
 
 class InstallerTests(unittest.TestCase):
+    def test_windows_metadata_reads_include_hidden_items(self):
+        # Static regression only; native Windows smoke proves filesystem behavior.
+        import re
+        script = Path(__file__).with_name("install.ps1").read_text()
+        reads = re.findall(r"\bGet-Item\b[^\r\n;)]*", script)
+        self.assertTrue(reads, "installer metadata reads are missing")
+        for read in reads:
+            with self.subTest(command=read):
+                self.assertRegex(read, r"(?i)(?:^|\s)-Force(?:\s|$)")
+
     def test_checksum_and_execution_use_same_bytes_after_source_replacement(self):
         import hashlib
         import os

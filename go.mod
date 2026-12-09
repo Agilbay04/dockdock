@@ -1,6 +1,6 @@
 module dockdock
 
-go 1.26.0
+go 1.27.5
 
 require (
 	charm.land/bubbletea/v2 v2.2.0

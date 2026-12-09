@@ -10,7 +10,9 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw 'This installer requires Windows.' }
-$sourceItem = Get-Item -LiteralPath $Source
+# Include hidden files/directories in metadata checks (for example AppData).
+# Force on metadata reads does not bypass permissions or reparse-point guards.
+$sourceItem = Get-Item -Force -LiteralPath $Source
 if ($sourceItem -isnot [IO.FileInfo] -or $sourceItem.PSIsContainer -or ($sourceItem.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Source must be a regular local file, not a link.' }
 if ($Sha256) {
     if ($Sha256 -cnotmatch '^[A-Fa-f0-9]{64}$') { throw 'Sha256 must be exactly 64 hex characters.' }
@@ -19,7 +21,7 @@ $BinDir = [IO.Path]::GetFullPath($BinDir)
 $component = $BinDir
 while ($component) {
     if (Test-Path -LiteralPath $component) {
-        if ((Get-Item -LiteralPath $component).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'BinDir must not contain links/junctions.' }
+        if ((Get-Item -Force -LiteralPath $component).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'BinDir must not contain links/junctions.' }
     }
     $parent = [IO.Directory]::GetParent($component)
     if ($null -eq $parent) { break }
@@ -28,7 +30,7 @@ while ($component) {
 [IO.Directory]::CreateDirectory($BinDir) | Out-Null
 $target = Join-Path $BinDir 'dockdock.exe'
 if (Test-Path -LiteralPath $target) {
-    $existing = Get-Item -LiteralPath $target
+    $existing = Get-Item -Force -LiteralPath $target
     if ($existing.PSIsContainer -or ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Refusing non-file/link target, even with Force.' }
     if (-not $Force) { throw 'Target exists. Inspect it, then explicitly use -Force to replace.' }
 }
@@ -79,7 +81,7 @@ try {
             $outputStream.Flush($true)
         } finally { $outputStream.Dispose() }
     } finally { $inputStream.Dispose() }
-    if ((Get-Item -LiteralPath $stage).Length -gt $limit) { throw 'Binary exceeds 128 MiB.' }
+    if ((Get-Item -Force -LiteralPath $stage).Length -gt $limit) { throw 'Binary exceeds 128 MiB.' }
     # --version exits before Docker discovery. Execute only artifacts you trust.
     $versionOutput = (& $stage --version 2>&1 | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $versionOutput -cnotmatch '^dockdock (0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'Staged executable failed dockdock --version verification.' }
