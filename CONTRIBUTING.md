@@ -1,6 +1,6 @@
 # Contributing
 
-Keep changes local unless publication is explicitly authorized. Building/testing does not authorize a Git commit, push, tag, remote change or release.
+Submit focused pull requests with tests and a clear description of behavior changes. Release publication is a separate maintainer action; CI does not publish automatically.
 
 ## Development checks
 
@@ -16,12 +16,12 @@ Check `gofmt -l cmd internal` without rewriting unrelated files. Write a failing
 
 Installer tooling tests need a native `bin/dockdock` test binary. In a clean disposable checkout, build it with `go build -o bin/dockdock ./cmd/dockdock`, then run `python3 -m unittest discover -s scripts -p 'test_*.py' -v`. Tests install only into temporary destinations. Do not overwrite an existing trusted local binary for convenience. Windows smoke is `scripts/test_install_windows.ps1 -Binary PATH_TO_TRUSTED_EXE`, on native Windows under normal permitted policy. Do not run Windows Unix-permission tests as if they established equivalent ACL privacy.
 
-## Prepared CI
+## CI
 
-`.github/workflows/ci.yml` uses official checkout/setup-go actions pinned to upstream commit SHAs, `go-version-file: go.mod`, read-only contents permission, no persistent checkout credentials, no project secrets, explicit concurrency and timeouts. It runs only after a future authorized push/PR/manual dispatch. No hosted run has been established by preparing these files.
+`.github/workflows/ci.yml` uses official checkout/setup-go actions pinned to upstream commit SHAs, `go-version-file: go.mod`, read-only contents permission, no persistent checkout credentials, no project secrets, explicit concurrency and timeouts. It runs on pushes to main, pull requests and manual dispatch. Hosted Linux/macOS tests and Unix installer checks, Windows build/installer smoke, security checks and six-target packaging have passed.
 
 - Linux/macOS native unit tests, race detector, vet, formatting and temporary-destination Unix installer tests.
-- Native Windows build and PowerShell installer smoke only. The application security suite remains blocked on a proper native Unix-mode/ACL portability review; no security tests are silently skipped or weakened.
+- Native Windows build and PowerShell installer smoke only, including raw/ZIP install and upgrade, hidden paths and junction rejection. This is not Docker/TUI runtime validation. The application security suite remains blocked on a proper native Unix-mode/ACL portability review; no security tests are silently skipped or weakened.
 - Offline release builder cross-compiles Linux/macOS/Windows amd64 and arm64 after an explicit dependency download step. Nothing is uploaded or published.
 - Pinned Gitleaks scans Git history with redacted findings; govulncheck scans reachable vulnerabilities; actionlint validates the workflow. Their dependencies are tooling-only, not application `go.mod` changes. Scanners need network/database access; failures/findings must be reviewed, not suppressed to manufacture a green run.
 

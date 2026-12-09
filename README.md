@@ -4,7 +4,7 @@ A mouse-enabled terminal dashboard for Docker containers, Compose projects, imag
 
 ## Install and run
 
-The first release version is **1.0.0**. Release preparation is local; no downloadable release assets are published yet. The intended repository is https://github.com/Agilbay04/dockdock. Until assets are published, use only a trusted locally supplied binary/archive. See [INSTALL.md](INSTALL.md) for Linux/macOS/Windows architecture selection, offline installation, checksums, PATH setup, upgrades and uninstall. End users do **not** need Go or a repository clone.
+Download the matching Linux, macOS or Windows binary from [the latest release](https://github.com/Agilbay04/dockdock/releases/latest), or choose [v1.0.0](https://github.com/Agilbay04/dockdock/releases/tag/v1.0.0). Follow [INSTALL.md](INSTALL.md) for OS/CPU selection, checksum verification, optional reviewed installers, manual installation, PATH, upgrades and uninstall. End users do **not** need Go or a repository clone.
 
 ```sh
 dockdock --version
@@ -14,7 +14,15 @@ dockdock
 
 Requires Docker CLI on PATH, access to a running engine, and an interactive terminal. Compose actions also require the `docker compose` plugin. Help/version work without Docker. Minimum dashboard size: **76×22**; **144×42 or larger** is recommended. Full confirmation text must fit before an operation can execute.
 
-Linux/amd64 has local runtime coverage. macOS/Windows and other architectures remain native-runtime verification targets, not certified platforms merely because binaries cross-compile. Assets are unsigned; macOS assets are not notarized. Windows private registry persistence and filesystem behavior need native review; no Unix privacy checks have been weakened.
+Linux/amd64 has real Docker/terminal runtime coverage. Hosted CI passes native Linux/macOS unit, race, vet and Unix installer checks, plus native Windows build/installer smoke. This does not establish native macOS/Windows Docker or terminal behavior, Windows private-registry ACL safety, or runtime coverage for every architecture. Assets are unsigned; macOS assets are not notarized.
+
+## Screenshots
+
+Actual dockdock terminal captures using disposable demo resources, not design mockups. Resource values reflect the captured demo session.
+
+![Containers dashboard in a real terminal](docs/screenshots/containers.png)
+
+![Read-only Disk Usage pane in a real terminal](docs/screenshots/disk-usage.png)
 
 ## Workflows
 
@@ -128,4 +136,4 @@ go build -trimpath -o bin/dockdock-next ./cmd/dockdock
 
 Unit tests use injected backends/subprocesses and disposable files; no Docker daemon is required. CLI orchestration lives in `internal/app`, Docker operations and guarded source I/O in `internal/docker`, interaction/rendering in `internal/tui`; shared leaves are `internal/safetext` and `internal/buildinfo`. See `internal/README.md` for the architecture.
 
-The prepared Actions workflow checks formatting, tests/race/vet on Linux/macOS, secret scanning, vulnerability scanning, six-target cross-builds and temporary-destination installer smoke checks. Windows is explicitly **build/install smoke only**, pending native security-test/permission review; it is not a skipped green security suite. No hosted CI run or native macOS/Windows verification is claimed by local preparation. CI does not publish, tag, upload releases or require project secrets. See [CONTRIBUTING.md](CONTRIBUTING.md) for gates and [INSTALL.md](INSTALL.md) for local packaging.
+Actions runs on main pushes, pull requests and manual dispatch. Hosted checks cover formatting, tests/race/vet on Linux/macOS, secret and vulnerability scanning, six-target cross-builds and temporary-destination installer checks. Native Windows coverage is **build/install smoke only**, not a passing application security suite or Docker/TUI validation. CI does not publish, tag, upload releases or require project secrets; releases are published separately. See [CONTRIBUTING.md](CONTRIBUTING.md) for gates and [INSTALL.md](INSTALL.md) for packaging.

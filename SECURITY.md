@@ -22,9 +22,9 @@ Installers bind optional SHA256 verification and payload decoding to the same bo
 
 ## Distribution and platform limits
 
-First-release assets are not yet published. Only execute artifacts from a trusted source: installers execute `--version` before promotion. A checksum from the same untrusted location is not authentication. Assets are unsigned and macOS builds are not notarized. Do not bypass Gatekeeper, SmartScreen or PowerShell policy to run an untrusted download.
+Download artifacts and reviewed helpers from the [official releases](https://github.com/Agilbay04/dockdock/releases/latest), keeping all files on the same version. Only execute trusted artifacts: installers execute `--version` before promotion. Compare archive hashes with `SHA256SUMS`; checksums from the same official origin detect corruption but do not independently authenticate a release or protect against compromise of that origin. Assets are unsigned and macOS builds are not notarized. Do not bypass Gatekeeper, SmartScreen or PowerShell policy to run an untrusted download.
 
-Cross-compilation is not native runtime verification. Native macOS/Windows terminal behavior, Docker integration, filesystem durability and registry privacy remain release gates. The prepared Windows CI job is a build/installer smoke job, not a passing native application security suite.
+Cross-compilation is not native runtime verification. Hosted Linux/macOS unit, race, vet and Unix installer checks pass. Hosted native Windows build/PowerShell installer smoke also passes, covering raw/ZIP installation, explicit upgrades, hidden paths and junction rejection. These results do not validate native macOS/Windows Docker/TUI behavior, Windows private-registry ACLs, or full filesystem durability. Windows application security-suite coverage remains pending; installer smoke is not a substitute.
 
 ## Reporting
 
