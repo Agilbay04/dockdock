@@ -75,6 +75,17 @@ class ArchiveTests(unittest.TestCase):
                     self.mod.read_payload(path)
 
 class InstallerTests(unittest.TestCase):
+    def test_windows_zip_types_are_explicitly_loaded(self):
+        # Static coverage for Windows PowerShell 5.1; the hosted ZIP install
+        # smoke remains the runtime proof for framework assembly resolution.
+        for name in ("install.ps1", "test_install_windows.ps1"):
+            with self.subTest(script=name):
+                script = Path(__file__).with_name(name).read_text()
+                core = "Add-Type -AssemblyName System.IO.Compression\n"
+                extensions = "Add-Type -AssemblyName System.IO.Compression.FileSystem"
+                self.assertIn(core, script)
+                self.assertLess(script.index(core), script.index(extensions))
+
     def test_windows_atomic_replace_uses_true_dotnet_null(self):
         # Static seam only: hosted Windows smoke exercises actual upgrade calls.
         # Windows PowerShell converts $null to an empty string for this string

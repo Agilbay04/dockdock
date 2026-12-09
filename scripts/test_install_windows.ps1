@@ -66,6 +66,7 @@ try {
     [IO.File]::WriteAllBytes($broken, [byte[]](0, 1, 2, 3))
     Assert-Rejected { Invoke-Installer $broken $true }
     if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $hash) { throw 'Failed upgrade damaged installation.' }
+    Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = Join-Path $root 'release.zip'
     $archive = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)

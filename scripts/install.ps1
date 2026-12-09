@@ -60,6 +60,8 @@ try {
         $artifact.Position = 0
     }
     if ($sourceItem.Extension -ieq '.zip') {
+        # Windows PowerShell 5.1 needs the core ZIP types loaded separately.
+        Add-Type -AssemblyName System.IO.Compression
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $archive = [IO.Compression.ZipArchive]::new($artifact, [IO.Compression.ZipArchiveMode]::Read, $true)
         if ($archive.Entries.Count -ne 1 -or $archive.Entries[0].FullName -cne 'dockdock.exe') { throw 'ZIP must contain only dockdock.exe at its root.' }
