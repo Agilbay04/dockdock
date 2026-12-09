@@ -75,6 +75,16 @@ class ArchiveTests(unittest.TestCase):
                     self.mod.read_payload(path)
 
 class InstallerTests(unittest.TestCase):
+    def test_windows_atomic_replace_uses_true_dotnet_null(self):
+        # Static seam only: hosted Windows smoke exercises actual upgrade calls.
+        # Windows PowerShell converts $null to an empty string for this string
+        # parameter, which File.Replace rejects as an invalid backup pathname.
+        import re
+        script = Path(__file__).with_name("install.ps1").read_text()
+        calls = re.findall(r"\[IO\.File\]::Replace\(([^\r\n]+)\)", script)
+        self.assertEqual(len(calls), 1, "atomic replacement must remain explicit")
+        self.assertIn("[System.Management.Automation.Language.NullString]::Value", calls[0])
+
     def test_windows_metadata_reads_include_hidden_items(self):
         # Static regression only; native Windows smoke proves filesystem behavior.
         import re

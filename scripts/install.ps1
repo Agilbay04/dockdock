@@ -88,7 +88,9 @@ try {
     if (Test-Path -LiteralPath $target) {
         if (-not $Force) { throw 'Target appeared during install; refusing overwrite.' }
         # Replace is atomic on a supported same-volume Windows filesystem; fail closed otherwise.
-        [IO.File]::Replace($stage, $target, $null)
+        # A true .NET null suppresses backup creation. Windows PowerShell binds
+        # plain $null to an empty string for string arguments (an invalid path).
+        [IO.File]::Replace($stage, $target, [System.Management.Automation.Language.NullString]::Value)
     } else { [IO.File]::Move($stage, $target) }
     Write-Output "Installed $versionOutput`: $target"
 } finally {
