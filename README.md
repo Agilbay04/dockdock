@@ -4,7 +4,15 @@ A mouse-enabled terminal dashboard for Docker containers, Compose projects, imag
 
 ## Install and run
 
-Download the matching Linux, macOS or Windows binary from [the latest release](https://github.com/Agilbay04/dockdock/releases/latest), or choose [v1.0.0](https://github.com/Agilbay04/dockdock/releases/tag/v1.0.0). Follow [INSTALL.md](INSTALL.md) for OS/CPU selection, checksum verification, optional reviewed installers, manual installation, PATH, upgrades and uninstall. End users do **not** need Go or a repository clone.
+Start with the complete guide for **your OS**, and follow its steps in order:
+
+- **[Windows — PowerShell](INSTALL.md#windows--powershell):** guided OS/CPU selection, ZIP download/checksum, executable placement, current-session PATH, persistent **User PATH**, and verification in a reopened terminal.
+- **[Linux — Bash/Zsh](INSTALL.md#linux--bash-or-zsh):** download/checksum/install without sudo, session PATH, and the correct shell startup file.
+- **[macOS — Zsh/Bash](INSTALL.md#macos--zsh-or-bash):** Apple Silicon/Intel selection, checksum/install, shell-specific persistent PATH, and OS security caveats.
+
+End users do **not** need Go, a repository clone, or Python for the recommended manual installation. All examples use the published [v1.0.0 release](https://github.com/Agilbay04/dockdock/releases/tag/v1.0.0). [INSTALL.md](INSTALL.md) also covers optional reviewed installers, troubleshooting, upgrades, uninstall, and platform limitations.
+
+**Run the following only after installation and PATH setup are complete**, in the terminal described by your OS guide. If `dockdock` is not found, use the [file-versus-PATH troubleshooting steps](INSTALL.md#if-a-command-does-not-work)—do not treat a folder path as a command.
 
 ```sh
 dockdock --version

@@ -1,215 +1,640 @@
-# Install dockdock
+# Install dockdock — step by step
 
-Download from [the latest release](https://github.com/Agilbay04/dockdock/releases/latest),
-or select [v1.0.0](https://github.com/Agilbay04/dockdock/releases/tag/v1.0.0).
-End users need neither Go nor a repository clone. Download files first, check
-hashes and review any installer scripts before running them; never pipe a
-network response into a shell. Installers execute the supplied binary's `--version`.
+Install the **binary for your OS and CPU**. You do not need Go, Git, a repository
+clone, Python, or administrator access for the recommended manual installation.
+This guide uses **v1.0.0** throughout; do not mix archives/checksums/helpers from
+different releases. Start at the section for your OS and follow it in order.
 
-## Choose your download
+- [Before you start](#before-you-start)
+- [Windows — PowerShell](#windows--powershell)
+- [Linux — Bash or Zsh](#linux--bash-or-zsh)
+- [macOS — Zsh or Bash](#macos--zsh-or-bash)
+- [If a command does not work](#if-a-command-does-not-work)
+- [Optional offline installers](#optional-offline-installers)
+- [Upgrade](#upgrade)
+- [Uninstall](#uninstall)
+- [Platform coverage and limitations](#platform-coverage-and-limitations)
 
-Use the archive for **both your OS and CPU**. `amd64` means x86-64 (Intel/AMD);
-`arm64` means ARM64, including Apple Silicon. Check your system architecture
-with `uname -m` on Linux/macOS or Windows Settings → System → About.
-The following links are pinned to v1.0.0; keep archives, checksums and helpers
-from the **same release** when upgrading.
+## Before you start
 
-| OS | CPU | v1.0.0 archive |
-| --- | --- | --- |
-| Linux | x86-64 | [dockdock_1.0.0_linux_amd64.tar.gz](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/dockdock_1.0.0_linux_amd64.tar.gz) |
-| Linux | ARM64 | [dockdock_1.0.0_linux_arm64.tar.gz](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/dockdock_1.0.0_linux_arm64.tar.gz) |
-| macOS | Intel | [dockdock_1.0.0_darwin_amd64.tar.gz](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/dockdock_1.0.0_darwin_amd64.tar.gz) |
-| macOS | Apple Silicon | [dockdock_1.0.0_darwin_arm64.tar.gz](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/dockdock_1.0.0_darwin_arm64.tar.gz) |
-| Windows | x86-64 | [dockdock_1.0.0_windows_amd64.zip](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/dockdock_1.0.0_windows_amd64.zip) |
-| Windows | ARM64 | [dockdock_1.0.0_windows_arm64.zip](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/dockdock_1.0.0_windows_arm64.zip) |
+1. Use an interactive terminal. Paste only the contents of command blocks, not
+   a prompt such as `PS>`, `$`, or `❯`, and do not include the triple backticks.
+2. **A folder address is not a command.** To open a folder, use a file manager;
+   to change directory, use `Set-Location` in PowerShell or `cd` on Unix. Quoted
+   executable paths in PowerShell need the call operator `&`.
+3. Windows blocks below are for **PowerShell**, not CMD, Git Bash, or WSL.
+   PowerShell environment variables use `$env:LOCALAPPDATA`, **not** the CMD
+   syntax `%LOCALAPPDATA%`. In WSL, follow the **Linux** guide inside WSL instead.
+4. Linux/macOS install blocks use **Bash or Zsh**. If your usual shell is Fish,
+   type `bash` first for the installation, then use the Fish PATH note below.
+5. For resource management, install/configure Docker separately using its
+   supported instructions and make sure its engine is running and accessible.
+   dockdock does not install Docker, start its engine, or change its permissions.
+   `docker compose` is also required for Compose features. `--version` and
+   `--help` work without Docker, so test installation with `--version` first.
+6. The commands download from the project's [official v1.0.0 release](https://github.com/Agilbay04/dockdock/releases/tag/v1.0.0).
+   Checksum verification detects corruption, **not independent authenticity**:
+   the files and hashes come from the same release account. Trust that source
+   before executing anything. Assets are unsigned; macOS binaries are not
+   notarized. Do not disable SmartScreen, Gatekeeper, or execution-policy
+   protections if your OS or organization blocks execution.
 
-| Additional release file | Purpose |
-| --- | --- |
-| [SHA256SUMS](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/SHA256SUMS) | Archive, manifest, installer-helper and license hashes |
-| [manifest.json](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/manifest.json) | Binary/archive/source hashes and build metadata |
-| [install.sh](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/install.sh) | Optional Unix installer entrypoint |
-| [install.py](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/install.py) | Unix installer implementation |
-| [release.py](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/release.py) | Required Unix installer support module |
-| [install.ps1](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/install.ps1) | Optional Windows installer |
-| [LICENSE](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/LICENSE) | License text |
+## Windows — PowerShell
 
-Save linked files as files, not the HTML release page. For the optional Unix
-installer, download **all three** raw helper files (`install.sh`, `install.py`,
-`release.py`) into one folder. Windows needs only `install.ps1`. Review those
-files before execution. Manual installation below needs no helper or Python.
+### 1. Open PowerShell
 
-## Verify your archive
+Open **Windows Terminal → PowerShell** or **Windows PowerShell** normally,
+**not as Administrator**. Windows PowerShell 5.1+ or PowerShell on Windows is
+supported by these instructions. Keep the **same window** through steps 2–7:
+variables created in one block are used by later blocks.
 
-Download `SHA256SUMS` from that same official release. From the download folder,
-calculate the archive hash, then compare the entire hexadecimal digest against
-its exact filename's line in `SHA256SUMS`:
+### 2. Select the CPU and create a download folder
 
-```sh
-# Linux example
-sha256sum dockdock_1.0.0_linux_amd64.tar.gz
-# macOS example (choose arm64 or amd64 as appropriate)
-shasum -a 256 dockdock_1.0.0_darwin_arm64.tar.gz
-```
+Paste this entire block. First open **Settings → System → About → System type**:
+choose `amd64` for a **64-bit OS with an x64-based Intel/AMD processor**, or
+`arm64` for **Windows ARM64 with an ARM-based processor**. A 32-bit Windows OS
+is not supported. Do not infer the OS architecture from whether your PowerShell
+process is 32-bit or 64-bit. Type the selected token when the block prompts.
+It then creates a fresh temporary folder.
 
 ```powershell
-# Windows example
-Get-FileHash -Algorithm SHA256 .\dockdock_1.0.0_windows_amd64.zip
-Get-Content .\SHA256SUMS
+$ErrorActionPreference = 'Stop'
+$arch = Read-Host 'Archive CPU: enter amd64 or arm64 (check Settings > System > About)'
+if ($arch -cnotin @('amd64', 'arm64')) {
+    throw 'Enter exactly amd64 or arm64 after checking your OS and processor.'
+}
+$archive = "dockdock_1.0.0_windows_$arch.zip"
+$release = 'https://github.com/Agilbay04/dockdock/releases/download/v1.0.0'
+$workDir = Join-Path ([IO.Path]::GetTempPath()) ('dockdock-install-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $workDir | Out-Null
+Set-Location -LiteralPath $workDir
+Write-Output "Selected archive: $archive"
+Write-Output "Download folder: $workDir"
 ```
 
-Stop on any mismatch. These same-origin checksums detect corruption; they are
-**not independent authentication**, a signature, or protection against a
-compromised release account. The manifest is metadata, not a trust anchor.
-The checksum list covers the six archives, manifest, all standalone installer
-helpers and license. Verify each downloaded helper as well as the archive before
-execution; still obtain and review them from the trusted official release.
+Expected selection: `windows_amd64.zip` on Intel/AMD x64, or
+`windows_arm64.zip` on Windows ARM64. The printed download-folder path is
+**information**, not another command to run.
 
-## Manual installation (no helper required)
+### 3. Download the ZIP and checksum list
 
-After checking the archive, extract it into a new empty folder using your OS
-archive tool (`tar -xzf ARCHIVE.tar.gz` on Linux/macOS; **Extract All** for a
-Windows ZIP). Unix archives contain only `dockdock`; Windows ZIPs contain only
-`dockdock.exe`. Move that executable into a private, user-owned bin directory:
-`$HOME/.local/bin` on Linux/macOS or `%LOCALAPPDATA%\dockdock\bin` on Windows.
-Create the destination if needed; do not overwrite an existing binary without
-explicitly deciding to upgrade. On Unix ensure the file is executable
-(`chmod u+x dockdock` before moving it). No sudo, Go, clone or Python is needed.
-Use the PATH commands in the OS sections below, then run `dockdock --version`,
-`dockdock --check` and `dockdock`. Manual copying does not apply the optional
-installer's archive, destination or atomic-upgrade guards.
-
-## Runtime prerequisites
-
-- A supported OS/CPU artifact, an interactive terminal, and Docker CLI on PATH
-  with permission to reach an already-running Docker engine. Use your chosen
-  Docker installation's supported setup; this installer does not install Docker,
-  start its daemon, change Docker contexts, or configure permissions.
-- Docker Compose plugin (`docker compose`) for Compose workflows.
-- No Go or Python is needed to run the compiled application. For the POSIX
-  installer only, use Python **3.9+**, `sh`, and keep `install.sh`, `install.py`,
-  and `release.py` together. Windows installation uses Windows PowerShell 5.1+
-  or PowerShell on Windows and `install.ps1`; Python is not needed there.
-- `dockdock --version` and `dockdock --help` do not require Docker. `dockdock
-  --check` checks the configured endpoint and exits nonzero if Docker is missing
-  or inaccessible. Interactive mode requires terminal stdin/stdout. The current
-  CLI reports backend setup/check errors rather than installing or starting it.
-
-Assets are **unsigned**; macOS assets are **not notarized**. These are script
-installers, not MSI/DMG GUI installers. Follow your OS/organization's security
-policy. Do not disable Gatekeeper, SmartScreen or execution-policy protections
-to make an untrusted binary/script run. Signing/notarization and native runtime
-verification are separate release gates, not consequences of cross-compilation.
-
-## Linux / macOS: optional offline installer
-
-Choose `linux` for Linux or `darwin` for macOS, and `amd64` for x86-64 or `arm64`
-for ARM64 (including Apple Silicon). Do not use a foreign-OS archive just because
-the CPU matches. Use the downloaded, verified archive and reviewed same-version
-helpers described above. Run from their shared folder.
-
-```sh
-sh ./install.sh --source /absolute/path/to/dockdock_1.0.0_linux_amd64.tar.gz
-# Recommended: supply the expected archive hash from the release checksum list:
-sh ./install.sh --source /absolute/path/to/artifact.tar.gz --sha256 HEX_DIGEST
-# A local binary can also be used:
-sh ./install.sh --source /absolute/path/to/dockdock
+```powershell
+Invoke-WebRequest -UseBasicParsing -Uri "$release/$archive" -OutFile $archive
+Invoke-WebRequest -UseBasicParsing -Uri "$release/SHA256SUMS" -OutFile 'SHA256SUMS'
 ```
 
-Default destination is `$HOME/.local/bin/dockdock`, without sudo. `--bin-dir`
-accepts an explicit alternate user-owned directory for isolated testing.
-Install directories must not be group/world writable or contain symlink
-components. A user-owned directory at mode `0775` is rejected deliberately.
-Inspect its owner/mode first (`ls -ld "$HOME/.local/bin"`). If it is your
-intentionally private bin directory, `chmod go-w "$HOME/.local/bin"` removes
-only group/other write bits, non-recursively; do not use sudo or weaken the guard.
-Only make that change yourself after confirming the directory should be private.
+Wait for both downloads to finish. On a download error, **stop here**; do not
+extract or run a partial file.
 
-The supplied source is opened once without following a final symlink; special
-files (including FIFOs) are rejected without waiting for a writer. The optional
-SHA256 and archive decoding use the same bounded byte snapshot. Artifact input
-is capped at **129 MiB**, including archive overhead; the executable is capped
-at **128 MiB**. Archives must contain exactly the expected root regular binary;
-links, traversal, duplicate entries, and oversized binaries are rejected. No
-archive paths are extracted to disk. The installer stages on the destination
-filesystem, verifies `--version`, then atomically promotes; failed staging does
-not replace the old binary. Existing destinations are refused by default;
-inspect the destination and use **`--force`** only when intentionally upgrading
-or replacing it. A symlink/non-file target is always refused.
+### 4. Verify the exact ZIP
 
-To make `dockdock` resolve as a command **in this shell**:
+```powershell
+$checksumLines = @(Get-Content -LiteralPath '.\SHA256SUMS' | Where-Object {
+    ($_ -split '\s+', 2)[1] -ceq $archive
+})
+if ($checksumLines.Count -ne 1) { throw 'Expected exactly one checksum for this ZIP.' }
+$expectedHash = ($checksumLines[0] -split '\s+', 2)[0]
+if ($expectedHash -notmatch '^[A-Fa-f0-9]{64}$') { throw 'Invalid checksum format.' }
+$actualHash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+if ($actualHash -ine $expectedHash) { throw 'Checksum mismatch. Stop; do not install.' }
+Write-Output 'Checksum OK'
+```
 
-```sh
-export PATH="$HOME/.local/bin:$PATH"
+Continue **only** if it prints `Checksum OK`. On a mismatch, discard the
+untrusted download and obtain the files again from the official release.
+
+### 5. Extract and copy the executable
+
+This creates the install directory automatically. You do **not** have to open
+Explorer or manually move files. It refuses an existing installed target;
+if that happens, use the [Upgrade](#upgrade) section instead.
+
+```powershell
+# Recheck before extraction, even if you accidentally skipped step 4.
+if (-not $expectedHash -or (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ine $expectedHash) {
+    throw 'Archive is not verified. Complete step 4 first.'
+}
+$binDir = Join-Path $env:LOCALAPPDATA 'dockdock\bin'
+$exe = Join-Path $binDir 'dockdock.exe'
+if (Test-Path -LiteralPath $exe) { throw "Already installed at $exe. See Upgrade." }
+Expand-Archive -LiteralPath $archive -DestinationPath '.\extracted'
+if (-not (Test-Path -LiteralPath '.\extracted\dockdock.exe' -PathType Leaf)) {
+    throw 'dockdock.exe was not found in the extracted ZIP.'
+}
+New-Item -ItemType Directory -Path $binDir -Force | Out-Null
+Copy-Item -LiteralPath '.\extracted\dockdock.exe' -Destination $exe
+& $exe --version
+```
+
+Expected final output: **`dockdock 1.0.0`**. This full-path invocation does not
+need PATH. If it fails, stop and inspect the error before changing PATH.
+Manual extraction/copying does not provide the optional installer's strict
+archive/destination checks or atomic upgrade behavior.
+
+### 6. Enable the command in this PowerShell window
+
+```powershell
+$env:Path = "$binDir;" + $env:Path
+Get-Command dockdock | Select-Object Name, Source
 dockdock --version
+```
+
+`Source` should point to the `dockdock.exe` just installed under your local
+AppData directory. If it points somewhere else, see [command shadowing](#wrong-version-or-an-older-installation-is-used).
+This PATH change alone lasts **only for this process**.
+
+### 7. Keep it available after closing the terminal
+
+The following block **explicitly changes only your User PATH**, preserving
+existing non-empty entries and avoiding a duplicate exact entry. It does not
+change the machine/system PATH and needs no administrator permission.
+
+```powershell
+$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+$parts = @($userPath -split ';' | Where-Object { $_ })
+if ($parts -notcontains $binDir) {
+    [Environment]::SetEnvironmentVariable('Path', ((@($parts) + @($binDir)) -join ';'), 'User')
+}
+if (([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -notcontains $binDir) {
+    throw 'User PATH read-back failed.'
+}
+Write-Output 'User PATH saved. Close and reopen the terminal application.'
+```
+
+**Completely close Windows Terminal/PowerShell, then reopen it from the Start
+menu.** If using VS Code's integrated terminal, restart VS Code as well. A new
+tab inside an old host process can inherit its old PATH.
+
+### 8. Verify from the newly opened terminal and run
+
+These commands do not depend on variables from the previous window:
+
+```powershell
+Get-Command dockdock | Select-Object Name, Source
+dockdock --version
+docker version
+docker compose version
 dockdock --check
+```
+
+- `dockdock --version` must print `dockdock 1.0.0`.
+- `docker version` must reach the server, not merely display the client version.
+- `docker compose version` is needed for Compose features.
+- If the engine check succeeds, start the dashboard:
+
+```powershell
 dockdock
 ```
 
-The installer prints the exact export for a custom location. It never edits
-shell profiles. If you want persistence, manually add the export to your own
-shell's startup configuration, then open a new terminal. Check `command -v
-dockdock` to detect an older command shadowing this installation. The application
-will still need Docker access in that terminal.
+A working `--version` with a failing `--check` is a **Docker setup/connectivity**
+problem, not evidence that dockdock needs reinstalling. Native Windows Docker/TUI
+integration and private Compose-registry ACL behavior are not fully verified;
+see [platform limitations](#platform-coverage-and-limitations).
 
-## Windows: optional offline installer
+## Linux — Bash or Zsh
 
-Use the ZIP matching the intended executable architecture (`amd64` or `arm64`).
-Run a locally reviewed script using your normal permitted PowerShell policy:
+### 1. Open a normal terminal and identify your CPU
 
-```powershell
-.\install.ps1 -Source 'C:\local\dockdock_1.0.0_windows_amd64.zip'
-# Recommended archive checksum from the release checksum list:
-.\install.ps1 -Source 'C:\local\artifact.zip' -Sha256 'HEX_DIGEST'
-# Explicit upgrade, with optional persistent USER PATH change:
-.\install.ps1 -Source 'C:\local\artifact.zip' -Force -AddToUserPath
-```
-
-A local `.exe` is also accepted. TAR archives are not accepted on Windows.
-Default destination is `%LOCALAPPDATA%\dockdock\bin\dockdock.exe`; no elevation
-is needed for the normal user-owned destination. `-BinDir` supports an isolated
-user-owned test directory. ZIP validation permits only one root regular
-`dockdock.exe`, never arbitrary extraction. A single shared-read FileStream
-supplies a bounded in-memory snapshot for both optional SHA256 verification and
-ZIP/raw payload decoding (129 MiB artifact / 128 MiB executable caps). This
-Windows path has passed hosted native build/installer smoke. Staged version
-verification precedes
-same-directory atomic move/replace; locked files or unsupported filesystems may
-cause replacement to fail, leaving installation unsuccessful rather than
-silently falling back to a non-atomic overwrite. Close dockdock before upgrading.
-
-PATH is unchanged unless you explicitly supply **`-AddToUserPath`**. Without it,
-the installer prints a session-only command; for the default destination it is:
-
-```powershell
-$env:Path = "$env:LOCALAPPDATA\dockdock\bin;" + $env:Path
-dockdock --version
-Get-Command dockdock
-```
-
-After opting into persistent user PATH, open a new terminal. The installer does
-not edit machine PATH or current-session PATH. No policy bypass flags are needed
-or suggested here.
-
-## Uninstall only the installed executable
-
-First identify the exact installed path (`command -v dockdock` / `Get-Command
-dockdock`) and verify that it is the binary you deliberately installed. Close
-running instances. For the default locations only:
+Do not use `sudo`. Run:
 
 ```sh
-rm -- "$HOME/.local/bin/dockdock"
+uname -m
 ```
 
+`x86_64`/`amd64` selects `linux_amd64`; `aarch64`/`arm64` selects `linux_arm64`.
+The next block detects this automatically. If installing inside WSL, run these
+Linux commands **inside WSL**, not in PowerShell.
+
+### 2. Download, verify, extract, and install
+
+Paste this **whole block** into Bash or Zsh. It runs in a subshell so error
+handling and its variables do not alter your parent shell. It stops on failure,
+refuses an existing binary, and needs neither Python nor an installer script.
+
+```sh
+(
+    set -eu
+    [ "$(uname -s)" = Linux ] || { printf '%s\n' 'Use the section for your OS.' >&2; exit 1; }
+    case "$(uname -m)" in
+        x86_64|amd64) arch=amd64 ;;
+        aarch64|arm64) arch=arm64 ;;
+        *) printf '%s\n' 'Unsupported CPU architecture.' >&2; exit 1 ;;
+    esac
+    bin_dir="$HOME/.local/bin"
+    if [ -e "$bin_dir/dockdock" ] || [ -L "$bin_dir/dockdock" ]; then
+        printf '%s\n' 'dockdock already exists. Stop and see Upgrade.' >&2
+        exit 1
+    fi
+    work_dir="$(mktemp -d)"
+    cd "$work_dir"
+    archive="dockdock_1.0.0_linux_$arch.tar.gz"
+    release='https://github.com/Agilbay04/dockdock/releases/download/v1.0.0'
+    printf 'Downloading %s\n' "$archive"
+    curl --fail --location --output "$archive" "$release/$archive"
+    curl --fail --location --output SHA256SUMS "$release/SHA256SUMS"
+    expected="$(awk -v file="$archive" '$2 == file {print $1}' SHA256SUMS)"
+    [ "${#expected}" -eq 64 ] || { printf '%s\n' 'Missing/invalid checksum.' >&2; exit 1; }
+    printf '%s  %s\n' "$expected" "$archive" | sha256sum --check -
+    tar -xzf "$archive"
+    mkdir -p "$bin_dir"
+    install -m 700 ./dockdock "$bin_dir/dockdock"
+    "$bin_dir/dockdock" --version
+)
+```
+
+Expected: the archive's checksum reports **`OK`**, then **`dockdock 1.0.0`**.
+Downloads stay in the fresh temporary folder. Your system cleans temporary files
+according to its own policy. Required command-line tools: `curl`, `tar`, `awk`,
+`sha256sum`, `mktemp`, and `install`; install missing tools through your
+distribution's supported package-management process, then retry.
+Use a private user-owned bin directory. Manual installation does not apply the
+optional installer's full archive/destination checks or atomic upgrade guards.
+
+### 3. Enable PATH in this terminal
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+command -v dockdock
+dockdock --version
+```
+
+Expected command location: your home directory followed by `/.local/bin/dockdock`.
+
+### 4. Make PATH persistent for your usual shell
+
+This step **explicitly edits your own shell configuration**. Pick **one** block
+matching your usual shell (check the configured shell with `printf '%s\n' "$SHELL"`).
+
+**Bash** — add once to `~/.bashrc`:
+
+```sh
+line='export PATH="$HOME/.local/bin:$PATH"'
+grep -Fqx "$line" "$HOME/.bashrc" 2>/dev/null || printf '\n%s\n' "$line" >> "$HOME/.bashrc"
+```
+
+**Zsh** — add once to `${ZDOTDIR:-$HOME}/.zshrc`:
+
+```sh
+line='export PATH="$HOME/.local/bin:$PATH"'
+rc_file="${ZDOTDIR:-$HOME}/.zshrc"
+grep -Fqx "$line" "$rc_file" 2>/dev/null || printf '\n%s\n' "$line" >> "$rc_file"
+```
+
+**Fish** — instead, run this in Fish (it persists its path configuration):
+
+```fish
+fish_add_path "$HOME/.local/bin"
+```
+
+### 5. Open a new terminal and check Docker
+
+```sh
+command -v dockdock
+dockdock --version
+docker version
+docker compose version
+dockdock --check
+```
+
+Confirm the expected binary location/version and Docker server access. Compose
+is required only for Compose features. If Docker is inaccessible, fix that
+connection/permission problem using your Docker setup's supported instructions;
+do not work around it with `sudo dockdock` or world-writable socket permissions.
+
+### 6. Start the dashboard
+
+```sh
+dockdock
+```
+
+## macOS — Zsh or Bash
+
+### 1. Open Terminal and identify your CPU
+
+Open **Applications → Utilities → Terminal** normally, without `sudo`.
+
+```sh
+uname -m
+```
+
+`arm64` selects Apple Silicon (`darwin_arm64`); `x86_64` selects Intel
+(`darwin_amd64`). `darwin` means macOS, **not Linux**. On Apple Silicon, use a
+native terminal rather than one opened under Rosetta when choosing the native
+ARM64 build; `uname -m` under Rosetta can report `x86_64`.
+
+### 2. Download, verify, extract, and install
+
+Paste this **whole block** into Zsh or Bash. It refuses an existing installation
+and stops before extraction if the checksum fails. macOS uses `shasum -a 256`,
+not the Linux `sha256sum` command.
+
+```sh
+(
+    set -eu
+    [ "$(uname -s)" = Darwin ] || { printf '%s\n' 'Use the section for your OS.' >&2; exit 1; }
+    case "$(uname -m)" in
+        x86_64) arch=amd64 ;;
+        arm64) arch=arm64 ;;
+        *) printf '%s\n' 'Unsupported CPU architecture.' >&2; exit 1 ;;
+    esac
+    bin_dir="$HOME/.local/bin"
+    if [ -e "$bin_dir/dockdock" ] || [ -L "$bin_dir/dockdock" ]; then
+        printf '%s\n' 'dockdock already exists. Stop and see Upgrade.' >&2
+        exit 1
+    fi
+    work_dir="$(mktemp -d)"
+    cd "$work_dir"
+    archive="dockdock_1.0.0_darwin_$arch.tar.gz"
+    release='https://github.com/Agilbay04/dockdock/releases/download/v1.0.0'
+    printf 'Downloading %s\n' "$archive"
+    curl --fail --location --output "$archive" "$release/$archive"
+    curl --fail --location --output SHA256SUMS "$release/SHA256SUMS"
+    expected="$(awk -v file="$archive" '$2 == file {print $1}' SHA256SUMS)"
+    [ "${#expected}" -eq 64 ] || { printf '%s\n' 'Missing/invalid checksum.' >&2; exit 1; }
+    printf '%s  %s\n' "$expected" "$archive" | shasum -a 256 --check -
+    tar -xzf "$archive"
+    mkdir -p "$bin_dir"
+    install -m 700 ./dockdock "$bin_dir/dockdock"
+    "$bin_dir/dockdock" --version
+)
+```
+
+Expected: checksum **`OK`**, then **`dockdock 1.0.0`**. The download folder is
+temporary. Required tools: `curl`, `tar`, `awk`, `shasum`, `mktemp`, and `install`.
+If macOS blocks execution, follow its security policy. Do **not** disable
+Gatekeeper or remove quarantine attributes just to force an unsigned,
+non-notarized binary to run. Manual installation lacks the optional installer's
+full archive/destination checks and atomic upgrade guards.
+
+### 3. Enable PATH in this terminal
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+command -v dockdock
+dockdock --version
+```
+
+### 4. Keep PATH after closing Terminal
+
+The usual macOS shell is **Zsh**. This block **explicitly edits your own `.zshrc`**
+(or the file under a configured `ZDOTDIR`), and avoids adding the same line twice:
+
+```sh
+line='export PATH="$HOME/.local/bin:$PATH"'
+rc_file="${ZDOTDIR:-$HOME}/.zshrc"
+grep -Fqx "$line" "$rc_file" 2>/dev/null || printf '\n%s\n' "$line" >> "$rc_file"
+```
+
+If you deliberately use **Bash** instead, **do not create `.bash_profile` blindly**:
+Bash reads the first available login file in `.bash_profile`, `.bash_login`,
+`.profile` order. The following block **explicitly edits the first existing file**
+in that order, or creates `.bash_profile` only when none exists, preserving the
+startup file your login setup already uses:
+
+```sh
+line='export PATH="$HOME/.local/bin:$PATH"'
+profile="$HOME/.bash_profile"
+for file in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
+    if [ -f "$file" ]; then profile="$file"; break; fi
+done
+grep -Fqx "$line" "$profile" 2>/dev/null || printf '\n%s\n' "$line" >> "$profile"
+```
+
+For Fish, run `fish_add_path "$HOME/.local/bin"` in Fish instead of either block
+above. Custom shell setups may load a different file; use the file your shell
+actually loads.
+
+### 5. Completely close and reopen Terminal, then verify
+
+```sh
+command -v dockdock
+dockdock --version
+docker version
+docker compose version
+dockdock --check
+```
+
+`--version` must succeed independently of Docker. `docker version` must also
+reach the server before managing resources; start/fix your separately installed
+Docker engine if it cannot. `docker compose` is required for Compose features.
+
+### 6. Start the dashboard
+
+```sh
+dockdock
+```
+
+## If a command does not work
+
+### Windows: `dockdock` is not recognized
+
+First check the **file**, then bypass PATH to distinguish installation from
+command lookup. These commands work in a new PowerShell window too:
+
 ```powershell
+$exe = Join-Path $env:LOCALAPPDATA 'dockdock\bin\dockdock.exe'
+Test-Path -LiteralPath $exe -PathType Leaf
+```
+
+- **`False`**: the executable is not at the expected location. Check that you
+  extracted the Windows ZIP and copied `dockdock.exe` directly into `bin`, not a
+  nested directory. Do not change PATH to hide a missing file.
+- **`True`**: run it by full path:
+
+```powershell
+& $exe --version
+```
+
+If full-path `--version` succeeds, the executable works and command lookup needs
+attention. Enable it in the **same** window, then check the permanent User PATH:
+
+```powershell
+$env:Path = "$(Split-Path -Parent $exe);" + $env:Path
+Get-Command dockdock | Select-Object Name, Source
+[Environment]::GetEnvironmentVariable('Path', 'User')
+```
+
+If the User PATH does not include the install directory, repeat Windows step 7
+in the original window or first set `$binDir = Split-Path -Parent $exe` here.
+Restart the terminal's host application completely afterward.
+
+### Windows: PowerShell tries to import `%LOCALAPPDATA%`
+
+That is CMD syntax and a folder address, not a PowerShell command. Do not run
+`%LOCALAPPDATA%\dockdock\bin`. To **open** the installed folder in Explorer:
+
+```powershell
+explorer.exe "$env:LOCALAPPDATA\dockdock\bin"
+```
+
+To **enter** an existing folder instead:
+
+```powershell
+Set-Location -LiteralPath "$env:LOCALAPPDATA\dockdock\bin"
+.\dockdock.exe --version
+```
+
+PowerShell does not run executables from the current folder merely by name;
+use `./` or `.\`, the full path with `&`, or an appropriate PATH entry.
+
+### Linux/macOS: `command not found`
+
+```sh
+ls -l "$HOME/.local/bin/dockdock"
+"$HOME/.local/bin/dockdock" --version
+```
+
+If the file is absent, installation did not complete at that location. If the
+full path works, reapply the session PATH export and fix the startup file for
+the shell you actually use. If execution reports `Permission denied`, inspect
+permissions/ownership first; for your own regular trusted binary only:
+
+```sh
+chmod u+x "$HOME/.local/bin/dockdock"
+```
+
+Do not use `sudo` or recursively change shared directories to fix command lookup.
+
+### Wrong version or an older installation is used
+
+PowerShell:
+
+```powershell
+Get-Command dockdock -All | Select-Object CommandType, Name, Source
+```
+
+Bash/Zsh:
+
+```sh
+type -a dockdock
+command -v dockdock
+```
+
+An alias, function, other PATH directory, or shell cache may select another
+command. Inspect that result before deleting anything. In Bash, `hash -r` clears
+its command cache; in Zsh use `rehash`. Recheck with the intended full path.
+
+### `--version` works, but `--check` fails
+
+Check `docker version` from the **same terminal**, including its server section.
+Review the selected context with `docker context show`. An absent Docker CLI,
+stopped/inaccessible engine, endpoint settings, or missing permission is separate
+from dockdock installation. Do not reinstall dockdock or switch contexts blindly.
+A missing `docker compose` affects Compose features, not binary lookup/version.
+
+### Wrong architecture, blocked execution, or a small terminal
+
+- `Exec format error`, an incompatible-Windows-app message, or `Bad CPU type`
+  can indicate the wrong OS/CPU artifact. Recheck the OS and architecture;
+  do not assume another platform's archive works because the CPU matches.
+- Assets are unsigned and macOS assets are not notarized. Respect OS/organization
+  policy; do not bypass protections or grant blanket trust.
+- Run `dockdock` in an interactive terminal, not by double-clicking the binary
+  or piping its output. Minimum size is **76 columns × 22 rows**;
+  **144×42 or larger** is recommended for readable dialogs.
+
+## Optional offline installers
+
+The recommended sections above use **manual installation** and need no downloaded
+scripts. The optional helpers add strict archive/member/size and destination
+checks, staging/version checks, and explicit atomic replacement where supported.
+They do **not** install Docker or bypass OS policy. Download helpers as files,
+verify each against the same release's `SHA256SUMS`, and review them before use.
+Never pipe a network response into a shell.
+
+Download links for the optional files:
+
+- [install.ps1](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/install.ps1) — Windows only.
+- [install.sh](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/install.sh),
+  [install.py](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/install.py), and
+  [release.py](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/release.py)
+  — Linux/macOS: keep **all three** together; Python **3.9+** is required for
+  this optional installer, not for dockdock itself.
+- [SHA256SUMS](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/SHA256SUMS)
+  and [manifest.json](https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/manifest.json).
+
+From a folder containing the already verified archive and helpers, examples for
+**amd64** (change the archive filename to `arm64` if that is your selected CPU):
+
+```powershell
+# Windows PowerShell: review/verify install.ps1 before running it.
+.\install.ps1 -Source '.\dockdock_1.0.0_windows_amd64.zip' -AddToUserPath
+```
+
+Run **only the block for your OS**, not both:
+
+```sh
+# Linux, Bash/Zsh:
+sh ./install.sh --source ./dockdock_1.0.0_linux_amd64.tar.gz
+```
+
+```sh
+# macOS, Bash/Zsh:
+sh ./install.sh --source ./dockdock_1.0.0_darwin_amd64.tar.gz
+```
+
+The installers also accept the verified local
+raw binary. Windows does not accept TAR archives. Supply `-Sha256` on Windows
+or `--sha256` on Unix with the full expected **archive** digest for installer-bound
+verification; never use the extracted binary's hash for an archive argument.
+Windows defaults to `$env:LOCALAPPDATA\dockdock\bin`; Unix defaults to
+`$HOME/.local/bin`. `-BinDir` / `--bin-dir` select a different user-owned directory.
+
+Windows changes **User PATH only when `-AddToUserPath` is explicitly requested**;
+it does not change the current process PATH. Unix helpers never edit startup
+files. Follow the applicable OS PATH steps afterward, and restart the host
+terminal application for persistent Windows changes.
+
+Unix installer destinations must be user-owned, not group/world writable, and
+without symlink components. If rejected, inspect `ls -ld "$HOME/.local/bin"`.
+For your intentionally private user-owned directory only, `chmod go-w
+"$HOME/.local/bin"` removes group/other write bits without recursion; inspect
+ownership/scope before making that change. Windows rejects links/junctions and
+requires suitable user permissions. Locked files or unsupported filesystems can
+make atomic replacement fail; installers do not silently fall back to unsafe
+replacement. Bounds: 129 MiB artifact, 128 MiB binary; one expected root regular
+binary per archive. The checksum and decode share a single captured input
+snapshot rather than reopening an unchecked pathname.
+
+## Upgrade
+
+Close dockdock first. Obtain the new release's matching archive, checksum list,
+and optional helpers from that **same** release; verify/review them. The first
+install instructions deliberately refuse an existing executable. Do not delete
+the old installation merely to get past this check.
+
+Use the optional reviewed installer for an intentional replacement:
+
+- Windows: add `-Force` to the applicable installer command; add
+  `-AddToUserPath` only if you also want the explicit User PATH change.
+- Linux/macOS: add `--force` to the applicable installer command.
+
+An existing non-file/link target is refused even with the force option.
+The helpers stage and version-check before promotion. Existing-file replacement
+is atomic only on supported same-filesystem operations; failed/locked staging
+must not be reported as success. Keep the old artifact if rollback is needed,
+then verify the resolved command path and `dockdock --version` after upgrading.
+
+## Uninstall
+
+Close dockdock and inspect the exact installed executable first. For the default
+locations **only**:
+
+```powershell
+Get-Command dockdock | Select-Object Name, Source
 Remove-Item -LiteralPath "$env:LOCALAPPDATA\dockdock\bin\dockdock.exe"
 ```
 
-For custom destinations, remove only that exact executable after inspection.
-Do not recursively delete shared bin directories. If you manually added a PATH
-entry (or opted into Windows user PATH), optionally remove only that exact entry
-from your own configuration. Docker containers/images/volumes/networks, Docker
-configuration and dockdock's project registry are **not** removed. The registry
-under your OS user-config directory is retained intentionally.
+```sh
+command -v dockdock
+rm -- "$HOME/.local/bin/dockdock"
+```
+
+Only run your OS's block. For a custom installation remove that exact binary,
+not a whole shared directory. Optionally remove **only the dockdock bin entry**
+from your User PATH or the specific startup line you added; do not erase the
+rest of PATH. Docker resources/configuration and dockdock's Compose registration
+metadata are retained intentionally.
 
 ## Platform coverage and limitations
 
@@ -281,3 +706,9 @@ Output is staged then promoted to a **new** directory; existing output is never
 silently replaced. To repeat, choose `--out /new/local/directory`. `--source`
 can select an immutable source copy. No Git remote, tag, upload, registry login,
 CI secret, Docker operation or global installation is involved.
+## Shell reference
+
+- [PowerShell environment variables and User/Process scopes](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_environment_variables)
+- [PowerShell command lookup and the call operator](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_command_precedence)
+- [Zsh startup files and ZDOTDIR](https://zsh.sourceforge.io/Doc/Release/Files.html)
+- [Fish persistent path configuration](https://fishshell.com/docs/current/cmds/fish_add_path.html)
