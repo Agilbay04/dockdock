@@ -32,6 +32,7 @@ func TestLazyPanesScrollAndStaleResponse(t *testing.T) {
 	if m.pane.mode != "" {
 		t.Fatal("stale view reopened")
 	}
+	m.rows[docker.Containers][0].State = "running"
 	cmd = key(m, "t")
 	m.Update(cmd())
 	if m.pane.mode != "stats" {

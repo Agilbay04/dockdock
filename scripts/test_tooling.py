@@ -224,6 +224,12 @@ class InstallerTests(unittest.TestCase):
         installer = importlib.util.module_from_spec(install_spec)
         with mock.patch.dict(sys.modules, {"release": release}):
             install_spec.loader.exec_module(installer)
+        # The trusted native fixture is rebuilt by CI and may be any supported
+        # release. Capture its identity before the source-replacement callback;
+        # a version bump must not weaken or falsely fail this race regression.
+        expected_binary = scripts.parent / "bin/dockdock"
+        expected_payload = expected_binary.read_bytes()
+        expected_version = release.cli_version(expected_binary, allow_legacy=True)
         for archived in (False, True):
             with self.subTest(archived=archived), tempfile.TemporaryDirectory(prefix="dockdock-source-swap-") as temp:
                 root = Path(temp)
@@ -234,10 +240,10 @@ class InstallerTests(unittest.TestCase):
                 # A harmless owned execution marker proves whether unchecked bytes ran.
                 hostile.write_text("#!/bin/sh\nprintf ran > '" + str(marker) + "'\nprintf 'dockdock 1.0.0\\n'\n")
                 if archived:
-                    release.archive(scripts.parent / "bin/dockdock", source)
+                    release.archive(expected_binary, source)
                     release.archive(hostile, replacement)
                 else:
-                    shutil.copyfile(scripts.parent / "bin/dockdock", source)
+                    shutil.copyfile(expected_binary, source)
                     shutil.copyfile(hostile, replacement)
                 trusted = source.read_bytes()
                 expected = hashlib.sha256(trusted).hexdigest()
@@ -253,9 +259,8 @@ class InstallerTests(unittest.TestCase):
                     target, version = installer.install(source, root / "bin", expected)
                 self.assertTrue(swapped, "replacement callback was not exercised")
                 self.assertFalse(marker.exists(), "unchecked replacement was executed despite trusted checksum")
-                expected_binary = scripts.parent / "bin/dockdock"
-                self.assertEqual(target.read_bytes(), expected_binary.read_bytes())
-                self.assertEqual(version, "1.0.0")
+                self.assertEqual(target.read_bytes(), expected_payload)
+                self.assertEqual(version, expected_version)
 
     def test_source_types_and_sizes_are_rejected_without_blocking(self):
         import os

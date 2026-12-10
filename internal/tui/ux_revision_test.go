@@ -58,6 +58,14 @@ func TestContextActionKeysReachSelectedTarget(t *testing.T) {
 			m.section = tc.s
 			r := fixtureRows()[0]
 			r.Kind = tc.s
+			// Dispatch fixtures must describe a state in which the action is meaningful.
+			if tc.kind == "legacy:stop" || tc.kind == "legacy:restart" || tc.kind == "container.exec" {
+				r.State = "running"
+			}
+			if tc.s == docker.Compose {
+				r.State = "running(1)"
+				r.Project = &docker.ComposeProject{Name: r.Name, Registered: true, Endpoint: m.endpoint}
+			}
 			m.rows[tc.s] = []docker.Resource{r}
 			key(m, "/")
 			key(m, "demo")
@@ -331,6 +339,16 @@ func TestEveryAdvertisedActionHasRealDispatch(t *testing.T) {
 				m.section = s
 				r := fixtureRows()[0]
 				r.Kind = s
+				if b.kind == "legacy:stop" || b.kind == "legacy:restart" || b.kind == "container.exec" || b.kind == "view:stats" {
+					r.State = "running"
+				}
+				if s == docker.Compose {
+					r.State = "running(1)"
+					if b.kind == "compose.start" {
+						r.State = "exited(1)"
+					}
+					r.Project = &docker.ComposeProject{Name: r.Name, Registered: true, Endpoint: m.endpoint}
+				}
 				m.rows[s] = []docker.Resource{r}
 				cmd := key(m, b.key)
 				if strings.HasPrefix(b.kind, "legacy:") {

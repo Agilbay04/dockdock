@@ -143,6 +143,7 @@ func TestInspectTypedEntriesPreserveFullDataAndCommaPaths(t *testing.T) {
 
 func TestStatsLabelsAndRawOutputsNotInterpreted(t *testing.T) {
 	r := fixtureRows()[0]
+	r.State = "running"
 	m := presentationModel(r, 112, 30)
 	b := &presentationBackend{stats: "CPUPerc: 1%\nMemUsage: 1MiB / 1GiB\nMemPerc: 0.1%\nNetIO: 0B / 1B\nBlockIO: 0B / 0B\nPIDs: 2", logs: "CPUPerc: raw, log\nPorts: literal"}
 	m.backend = b

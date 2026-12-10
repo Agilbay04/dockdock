@@ -268,6 +268,9 @@ func (m *Model) mouseClick(h hitRegion) tea.Cmd {
 		m.section = h.section
 		return m.refresh(m.section)
 	case h.id == "source":
+		if h.section != m.section || !m.allowAction("local:compose.source", h.resource) {
+			return nil
+		}
 		if h.resource.Key != m.current().Key || !m.hasRenderedResource(h.resource, h.section) {
 			m.status = "Source selection changed; reselect project"
 			return nil
@@ -300,6 +303,9 @@ func (m *Model) mouseClick(h hitRegion) tea.Cmd {
 	case h.id == "close":
 		m.closePane()
 	case strings.HasPrefix(h.id, "action:"):
+		if h.section != m.section || !m.allowAction("legacy:"+strings.TrimPrefix(h.id, "action:"), h.resource) {
+			return nil
+		}
 		if m.busy {
 			m.status = "An action is already running"
 			return nil
@@ -310,6 +316,9 @@ func (m *Model) mouseClick(h hitRegion) tea.Cmd {
 		}
 		m.ask(strings.TrimPrefix(h.id, "action:"))
 	case strings.HasPrefix(h.id, "view:"):
+		if h.section != m.section || !m.allowAction(h.id, h.resource) {
+			return nil
+		}
 		if h.resource.Key != m.current().Key {
 			return nil
 		}
@@ -404,13 +413,7 @@ func (m *Model) View() tea.View {
 		if x+len(b.label)+4 > w-1 {
 			break
 		}
-		disabled := ""
-		if b.id != "refresh" && b.id != "new" && b.id != "menu" && b.id != "op:compose.create" && b.id != "op:compose.local.attach" && r.Target == "" {
-			disabled = "Select a resource first"
-		}
-		if m.section != docker.Containers && (b.id == "view:logs" || strings.HasPrefix(b.id, "action:") && b.id != "action:remove") {
-			disabled = "This action is only available for containers"
-		}
+		disabled := m.toolbarAvailability(b.id, r)
 		c.button(x, 7, b.label, hitRegion{id: b.id, section: m.section, resource: r, token: m.modalID, disabled: disabled})
 		x += len(b.label) + 5
 	}
@@ -516,7 +519,7 @@ func (m *Model) View() tea.View {
 		status = m.listErrors[m.section]
 	}
 	c.put(mainX, h-3, mainW, status, muted)
-	bar := wrap(actionBar(m.section), w-4)
+	bar := wrap(m.contextualActionBar(), w-4)
 	for i, line := range bar {
 		if i >= 2 {
 			break

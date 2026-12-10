@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"dockdock/internal/buildinfo"
 	"dockdock/internal/docker"
 	"dockdock/internal/safetext"
 
@@ -37,7 +38,7 @@ func (m *Model) helpText() string {
 		lines = append(lines, fmt.Sprintf("  %-12d %s", visualNumber(s), s))
 	}
 	lines = append(lines,
-		"  Tab / ⇧Tab  Next / previous section", "  ↑↓ / jk      Select row", "  /            Search; Enter accepts; Esc clears", "  Enter / r    Inspect / refresh", "  ? / Esc      Close help / pane", "  q / Ctrl+C   Quit (outside text inputs)", "", "INPUTS / CONFIRMATION", "  ← → Home End Move caret; insert / paste at caret", "  Backspace Del Remove whole grapheme; Ctrl+U clear", "  Tab / ⇧Tab  Fields / buttons; Enter uses focused button", "  OK / Cancel  Cancel is focused by default", "", "COMPOSE SOURCE", "  Source / e   Review ordered paths before Preview", "  Attach       Associate EXISTING local files only", "  Edit / e     Edit preview; Ctrl+S explicitly saves", "  Esc          Close; dirty text asks before discard", "", "SAFETY", "  Raw source / logs may contain secrets; opt-in only.", "  Save never runs Up, restart or build.", "  No force / prune; existing containers/projects only.")
+		"  Tab / ⇧Tab  Next / previous section", "  ↑↓ / jk      Select row", "  /            Search; Enter accepts; Esc clears", "  Enter / r    Inspect / refresh", "  ? / Esc      Close help / pane", "  q / Ctrl+C   Quit (outside text inputs)", "", "INPUTS / CONFIRMATION", "  ← → Home End Move caret; insert / paste at caret", "  Backspace Del Remove whole grapheme; Ctrl+U clear", "  Tab / ⇧Tab  Fields / buttons; Enter uses focused button", "  OK / Cancel  Cancel is focused by default", "", "COMPOSE SOURCE", "  Source / e   Review ordered paths before Preview", "  Attach       Associate EXISTING local files only", "  Edit / e     Edit preview; Ctrl+S explicitly saves", "  Esc          Close; dirty text asks before discard", "", "ABOUT DOCKDOCK", "  dockdock "+buildinfo.DisplayVersion, "  dockdock --about prints the supplied ASCII logo.", "", "SAFETY", "  Raw source / logs may contain secrets; opt-in only.", "  Save never runs Up, restart or build.", "  No force / prune; existing containers/projects only.")
 	return strings.Join(lines, "\n")
 }
 
@@ -57,6 +58,9 @@ func (m *Model) openPane(mode string) tea.Cmd {
 	}
 	if mode == "disk" {
 		r = docker.Resource{Kind: docker.DiskUsageSection}
+	}
+	if mode != "help" && mode != "disk" && !m.allowAction("view:"+mode, r) {
+		return nil
 	}
 	if mode != "help" && mode != "disk" && r.Target == "" {
 		m.status = "No selected resource"
@@ -270,7 +274,7 @@ func (m *Model) legacyView() tea.View {
 		} else if m.pane.mode != "" {
 			lines = append(lines, "↑↓/jk scroll · PgUp/PgDn · r refresh · Esc close")
 		} else {
-			lines = append(lines, actionBar(m.section))
+			lines = append(lines, m.contextualActionBar())
 		}
 		lines = append(lines, "1–5/Tab section · / filter · ? help · q quit")
 	}

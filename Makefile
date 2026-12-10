@@ -23,4 +23,4 @@ release:
 	$(PYTHON) scripts/release.py --go "$(GO)"
 
 tooling-test:
-	$(PYTHON) scripts/test_tooling.py
+	$(PYTHON) -m unittest discover -s scripts -p 'test_*.py' -v

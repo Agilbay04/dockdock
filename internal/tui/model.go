@@ -36,6 +36,9 @@ type actionMsg struct {
 }
 
 func (m *Model) ask(verb string) {
+	if !m.allowAction("legacy:"+verb, m.current()) {
+		return
+	}
 	if m.width < 36 || m.height < 10 {
 		m.status = "Resize terminal before confirming actions"
 		return
@@ -72,6 +75,9 @@ func (m *Model) confirmKey(msg tea.KeyPressMsg) tea.Cmd {
 			return nil
 		}
 		a := *m.pending
+		if a.Endpoint != m.endpoint || !m.allowAction("legacy:"+a.Verb, a.Resource) {
+			return nil
+		}
 		if m.width < 36 || m.height < 10 || len(m.confirmationLines()) > m.confirmCapacity() {
 			m.status = "Resize terminal to show full confirmation"
 			return nil
@@ -222,6 +228,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.pendingOp = &msg.operation
 		m.status = "Review the captured operation"
 		if msg.operation.ReadOnly {
+			if msg.operation.Draft.Endpoint != m.endpoint || !m.allowAction(msg.operation.Draft.Kind, msg.operation.Draft.Resource) {
+				m.pendingOp = nil
+				return m, nil
+			}
 			m.pendingOp = nil
 			m.busy = true
 			return m, m.runOperation(msg.operation)

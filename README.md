@@ -1,18 +1,56 @@
 # dockdock
 
+<p align="center">
+  <img src="assets/branding/logo-transparent.png" width="280" alt="dockdock pixel-art logo">
+</p>
+
 A mouse-enabled terminal dashboard for Docker containers, Compose projects, images, volumes and networks. One Go binary, no browser, web server or background service. Communication is **dockdock → Docker CLI → your selected Docker daemon**; dockdock does not use a Docker SDK or install Docker.
 
 ## Install and run
 
-Start with the complete guide for **your OS**, and follow its steps in order:
+### Quick per-user installation (download → review → run)
 
-- **[Windows — PowerShell](INSTALL.md#windows--powershell):** guided OS/CPU selection, ZIP download/checksum, executable placement, current-session PATH, persistent **User PATH**, and verification in a reopened terminal.
-- **[Linux — Bash/Zsh](INSTALL.md#linux--bash-or-zsh):** download/checksum/install without sudo, session PATH, and the correct shell startup file.
-- **[macOS — Zsh/Bash](INSTALL.md#macos--zsh-or-bash):** Apple Silicon/Intel selection, checksum/install, shell-specific persistent PATH, and OS security caveats.
+No Go, clone, administrator access, or package-manager setup is needed for
+**installing**. The installer does not install Docker; running resource-management
+features still requires a separately configured Docker CLI and engine.
 
-End users do **not** need Go, a repository clone, or Python for the recommended manual installation. All examples use the published [v1.0.0 release](https://github.com/Agilbay04/dockdock/releases/tag/v1.0.0). [INSTALL.md](INSTALL.md) also covers optional reviewed installers, troubleshooting, upgrades, uninstall, and platform limitations.
+**Linux / macOS — Bash or Zsh, Python 3.9+ required at install time:**
 
-**Run the following only after installation and PATH setup are complete**, in the terminal described by your OS guide. If `dockdock` is not found, use the [file-versus-PATH troubleshooting steps](INSTALL.md#if-a-command-does-not-work)—do not treat a folder path as a command.
+```sh
+curl --fail --location --proto '=https' --output install-online.py https://github.com/Agilbay04/dockdock/releases/latest/download/install-online.py
+python3 ./install-online.py
+```
+
+**Windows — Windows PowerShell 5.1+ (normal, not Administrator):**
+
+```powershell
+Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/Agilbay04/dockdock/releases/latest/download/install-online.ps1' -OutFile '.\install-online.ps1'
+.\install-online.ps1
+```
+
+Pause between the commands to review the saved script if desired. Never pipe a
+network response into a shell. Respect execution policy/SmartScreen/Gatekeeper;
+if scripts are blocked, use the manual method rather than bypassing policy.
+The bootstrap resolves the latest stable release **once**, then verifies the
+same-release manifest, archive and offline helpers against `SHA256SUMS` before
+running the audited offline installer. Checksums are same-origin integrity, not
+independent signatures. Legacy v1.0.0 filenames and newer `v`-prefixed filenames
+are supported.
+
+The defaults are `~/.local/bin/dockdock` and
+`$env:LOCALAPPDATA\dockdock\bin\dockdock.exe`. Existing executables are refused;
+use `--force` / `-Force` only for an intentional upgrade. Pin a release with
+`--version v1.0.1` / `-Version v1.0.1`. Unix prints a separate session-PATH
+command; it never edits startup files. Windows changes User PATH **only** with
+`-AddToUserPath`; completely restart Windows Terminal/VS Code afterward.
+A child installer cannot update its parent shell's environment.
+
+[Quick-install options, full-path verification and PATH setup](INSTALL.md#quick-online-installation)
+· [Manual installation, no Python](INSTALL.md#manual-installation-no-python)
+· [Troubleshooting](INSTALL.md#if-a-command-does-not-work)
+· [Upgrade / uninstall](INSTALL.md#upgrade)
+
+After installation and PATH setup:
 
 ```sh
 dockdock --version
@@ -22,302 +60,30 @@ dockdock
 
 Requires Docker CLI on PATH, access to a running engine, and an interactive terminal. Compose actions also require the `docker compose` plugin. Help/version work without Docker. Minimum dashboard size: **76×22**; **144×42 or larger** is recommended. Full confirmation text must fit before an operation can execute.
 
-Linux/amd64 has real Docker/terminal runtime coverage. Hosted CI passes native Linux/macOS unit, race, vet and Unix installer checks, plus native Windows build/installer smoke. This does not establish native macOS/Windows Docker or terminal behavior, Windows private-registry ACL safety, or runtime coverage for every architecture. Assets are unsigned; macOS assets are not notarized.
+Linux/amd64 has real Docker/terminal runtime coverage. Historical hosted CI covers native Linux/macOS unit, race, vet and offline installer checks, plus native Windows build/offline installer smoke; this is not confirmation of the v1.0.1 commit's native checks. This does not establish native macOS/Windows Docker or terminal behavior, Windows private-registry ACL safety, or runtime coverage for every architecture. Assets are unsigned; macOS assets are not notarized.
 
 ## Screenshots
 
-**64 actual terminal captures** cover all five resource dashboards, all **36 Actions-menu entries**, and Compose source/editor/draft, search, help, scrollbars, Disk Usage and compact-layout views. These are rasterized cells from dockdock v1.0.0 running against disposable demo resources, not design mockups. Personal local paths are visibly redacted; resource values reflect the captured session.
+Four actual dockdock v1.0.1 terminal captures, rasterized from a local PTY with disposable demo resources—not mockups. Local paths are redacted; sidebar counts are host-wide. [Capture index](docs/screenshots/README.md).
 
-**Read the stage captions:** mutation screenshots show input forms or confirmation reviews, not proof that those mutations ran. Interactive Exec screenshots show setup forms, not an active shell. Compose source edits/drafts shown here are unsaved. Read-only panes show actual captured output; Disk Usage and sidebar counts describe the connected demo host, not fixture-only totals.
+**Containers** — a running demo selected, with its Selected summary.
 
-[Browse the complete screenshot index and action checklist](docs/screenshots/README.md).
-
-![Containers dashboard — actual terminal capture](docs/screenshots/containers.png)
+![Containers dashboard](docs/screenshots/containers.png)
 
 <details>
-<summary>Other resource dashboards — 4 captures</summary>
+<summary>Actions, Compose editor and Inspect</summary>
 
-**Compose dashboard** — dashboard.
+**Actions** — available and disabled lifecycle actions for a stopped demo; no action executed.
 
-![Compose dashboard — dashboard](docs/screenshots/compose.png)
+![Contextual Actions for a stopped container](docs/screenshots/actions.png)
 
-**Images dashboard** — dashboard.
+**Compose editor** — syntax-highlighted source with an unsaved edit; no Save or Up.
 
-![Images dashboard — dashboard](docs/screenshots/images.png)
+![Unsaved Compose source editor](docs/screenshots/compose-editor.png)
 
-**Volumes dashboard** — dashboard.
+**Inspect** — readable, read-only detail for the selected demo container, including unavailable-metadata notices.
 
-![Volumes dashboard — dashboard](docs/screenshots/volumes.png)
-
-**Networks dashboard** — dashboard.
-
-![Networks dashboard — dashboard](docs/screenshots/networks.png)
-
-</details>
-
-<details>
-<summary>Containers — 12 captures</summary>
-
-**Containers action menu** — menu.
-
-![Containers action menu — menu](docs/screenshots/containers-actions.png)
-
-**Inspect containers** — read-only output.
-
-![Inspect containers — read-only output](docs/screenshots/containers-inspect.png)
-
-**Start container** — review — not executed.
-
-![Start container — review — not executed](docs/screenshots/container-legacy-start.png)
-
-**Stop container** — review — not executed.
-
-![Stop container — review — not executed](docs/screenshots/container-legacy-stop.png)
-
-**Restart container** — review — not executed.
-
-![Restart container — review — not executed](docs/screenshots/container-legacy-restart.png)
-
-**Remove container** — review — not executed.
-
-![Remove container — review — not executed](docs/screenshots/container-legacy-remove.png)
-
-**Logs** — read-only output.
-
-![Logs — read-only output](docs/screenshots/container-logs.png)
-
-**Stats** — read-only output.
-
-![Stats — read-only output](docs/screenshots/container-stats.png)
-
-**Pause** — review — not executed.
-
-![Pause — review — not executed](docs/screenshots/container-pause.png)
-
-**Unpause** — review — not executed.
-
-![Unpause — review — not executed](docs/screenshots/container-unpause.png)
-
-**Rename** — form.
-
-![Rename — form](docs/screenshots/container-rename.png)
-
-**Exec / Shell** — form.
-
-![Exec / Shell — form](docs/screenshots/container-exec.png)
-
-</details>
-
-<details>
-<summary>Compose — 24 captures</summary>
-
-**Attach existing local directory** — form.
-
-![Attach existing local directory — form](docs/screenshots/compose-local-attach.png)
-
-**Approve explicit local source association** — review.
-
-![Approve explicit local source association — review](docs/screenshots/compose-attach-review.png)
-
-**Attach local files to the selected discovered project** — form.
-
-![Attach local files to the selected discovered project — form](docs/screenshots/compose-source-attach.png)
-
-**Approve selected-project source association** — review.
-
-![Approve selected-project source association — review](docs/screenshots/compose-source-attach-review.png)
-
-**Compose action menu** — menu.
-
-![Compose action menu — menu](docs/screenshots/compose-actions.png)
-
-**Inspect compose** — read-only output.
-
-![Inspect compose — read-only output](docs/screenshots/compose-inspect.png)
-
-**Create Compose** — form.
-
-![Create Compose — form](docs/screenshots/compose-create.png)
-
-**Preview / Edit source** — source picker.
-
-![Preview / Edit source — source picker](docs/screenshots/compose-source.png)
-
-**Unregister** — review — not executed.
-
-![Unregister — review — not executed](docs/screenshots/compose-unregister.png)
-
-**Up (detached)** — review — not executed.
-
-![Up (detached) — review — not executed](docs/screenshots/compose-up.png)
-
-**Down** — review — not executed.
-
-![Down — review — not executed](docs/screenshots/compose-down.png)
-
-**Start project** — review — not executed.
-
-![Start project — review — not executed](docs/screenshots/compose-start.png)
-
-**Stop project** — review — not executed.
-
-![Stop project — review — not executed](docs/screenshots/compose-stop.png)
-
-**Restart project** — review — not executed.
-
-![Restart project — review — not executed](docs/screenshots/compose-restart.png)
-
-**Pull services** — review — not executed.
-
-![Pull services — review — not executed](docs/screenshots/compose-pull.png)
-
-**Build services** — review — not executed.
-
-![Build services — review — not executed](docs/screenshots/compose-build.png)
-
-**Services / Ps** — read-only output.
-
-![Services / Ps — read-only output](docs/screenshots/compose-ps.png)
-
-**Project logs** — read-only output.
-
-![Project logs — read-only output](docs/screenshots/compose-logs.png)
-
-**Exec service** — form.
-
-![Exec service — form](docs/screenshots/compose-exec.png)
-
-**Raw Compose preview with syntax colors** — read-only source.
-
-![Raw Compose preview with syntax colors — read-only source](docs/screenshots/compose-preview.png)
-
-**Compose editor and explicit Save** — unsaved editor.
-
-![Compose editor and explicit Save — unsaved editor](docs/screenshots/compose-editor.png)
-
-**Unsaved changes: default keep-editing choice** — discard confirmation.
-
-![Unsaved changes: default keep-editing choice — discard confirmation](docs/screenshots/compose-discard.png)
-
-**Approve a new Compose draft** — review.
-
-![Approve a new Compose draft — review](docs/screenshots/compose-create-review.png)
-
-**Create opens the syntax-highlighted draft directly** — draft — nothing written.
-
-![Create opens the syntax-highlighted draft directly — draft — nothing written](docs/screenshots/compose-draft.png)
-
-</details>
-
-<details>
-<summary>Images — 8 captures</summary>
-
-**Images action menu** — menu.
-
-![Images action menu — menu](docs/screenshots/images-actions.png)
-
-**Inspect images** — read-only output.
-
-![Inspect images — read-only output](docs/screenshots/images-inspect.png)
-
-**Remove image** — review — not executed.
-
-![Remove image — review — not executed](docs/screenshots/image-remove.png)
-
-**Pull image** — form.
-
-![Pull image — form](docs/screenshots/image-pull.png)
-
-**Push reference** — review — not executed.
-
-![Push reference — review — not executed](docs/screenshots/image-push.png)
-
-**Build image** — form.
-
-![Build image — form](docs/screenshots/image-build.png)
-
-**Tag reference** — form.
-
-![Tag reference — form](docs/screenshots/image-tag.png)
-
-**History** — read-only output.
-
-![History — read-only output](docs/screenshots/image-history.png)
-
-</details>
-
-<details>
-<summary>Volumes — 4 captures</summary>
-
-**Volumes action menu** — menu.
-
-![Volumes action menu — menu](docs/screenshots/volumes-actions.png)
-
-**Inspect volumes** — read-only output.
-
-![Inspect volumes — read-only output](docs/screenshots/volumes-inspect.png)
-
-**Remove volume** — review — not executed.
-
-![Remove volume — review — not executed](docs/screenshots/volume-remove.png)
-
-**Create volume** — form.
-
-![Create volume — form](docs/screenshots/volume-create.png)
-
-</details>
-
-<details>
-<summary>Networks — 6 captures</summary>
-
-**Networks action menu** — menu.
-
-![Networks action menu — menu](docs/screenshots/networks-actions.png)
-
-**Inspect networks** — read-only output.
-
-![Inspect networks — read-only output](docs/screenshots/networks-inspect.png)
-
-**Remove network** — review — not executed.
-
-![Remove network — review — not executed](docs/screenshots/network-remove.png)
-
-**Create network** — form.
-
-![Create network — form](docs/screenshots/network-create.png)
-
-**Connect container** — form.
-
-![Connect container — form](docs/screenshots/network-connect.png)
-
-**Disconnect container** — form.
-
-![Disconnect container — form](docs/screenshots/network-disconnect.png)
-
-</details>
-
-<details>
-<summary>Search, Help, Disk Usage and compact layout — 5 captures</summary>
-
-**Search focus and caret navigation** — search input.
-
-![Search focus and caret navigation — search input](docs/screenshots/search-input.png)
-
-**Grouped keyboard help** — read-only help.
-
-![Grouped keyboard help — read-only help](docs/screenshots/help.png)
-
-**Scrollable help and scrollbar position** — read-only help.
-
-![Scrollable help and scrollbar position — read-only help](docs/screenshots/help-scroll.png)
-
-**Read-only Docker Disk Usage** — read-only output.
-
-![Read-only Docker Disk Usage — read-only output](docs/screenshots/disk-usage.png)
-
-**Compact 76×22 layout** — dashboard.
-
-![Compact 76×22 layout — dashboard](docs/screenshots/responsive.png)
+![Container detail pane](docs/screenshots/inspect.png)
 
 </details>
 

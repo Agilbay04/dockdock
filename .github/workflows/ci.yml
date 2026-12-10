@@ -46,7 +46,7 @@ jobs:
       - run: go vet ./...
       - name: Build native CLI for installer tests
         run: go build -trimpath -o bin/dockdock ./cmd/dockdock
-      - name: Offline installer tests (temporary bin directories only)
+      - name: Installer fixture tests (temporary bin directories only)
         run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
 
   windows-build-install:
@@ -71,6 +71,21 @@ jobs:
       - name: Native PowerShell installer smoke (no persistent PATH)
         shell: powershell
         run: .\scripts\test_install_windows.ps1 -Binary "$env:RUNNER_TEMP\dockdock.exe"
+      - name: Parse PowerShell scripts using Windows PowerShell
+        shell: powershell
+        run: |
+          Get-ChildItem -LiteralPath scripts -Filter '*.ps1' | ForEach-Object {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$parseErrors) | Out-Null
+            if ($parseErrors.Count -gt 0) { throw ($parseErrors | Out-String) }
+          }
+      - name: Reject malformed release metadata types
+        shell: powershell
+        run: .\scripts\test_online_metadata.ps1
+      - name: Native online bootstrap fixtures (no network or persistent PATH)
+        shell: powershell
+        run: .\scripts\test_online_install_windows.ps1 -Binary "$env:RUNNER_TEMP\dockdock.exe"
 
   cross-build:
     name: Six-target offline packaging

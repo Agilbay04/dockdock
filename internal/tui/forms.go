@@ -10,6 +10,7 @@ import (
 	"dockdock/internal/docker"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 type fieldSpec struct {
@@ -90,6 +91,9 @@ func extraSpecs(s docker.Section) []operationSpec {
 }
 
 func (m *Model) openOperation(spec operationSpec, r docker.Resource) tea.Cmd {
+	if spec.section != m.section || !m.allowAction(spec.kind, r) {
+		return nil
+	}
 	if m.busy {
 		m.status = "An operation is already running"
 		return nil
@@ -126,6 +130,9 @@ func (m *Model) openOperation(spec operationSpec, r docker.Resource) tea.Cmd {
 }
 
 func (m *Model) prepareDraft(d docker.Draft) tea.Cmd {
+	if d.Endpoint != m.endpoint || !m.allowAction(d.Kind, d.Resource) {
+		return nil
+	}
 	if d.Resource.Key != "" && !m.hasRenderedResource(d.Resource, d.Resource.Kind) {
 		m.status = "Selected target changed/disappeared; cancel and select again"
 		if m.form != nil {
@@ -261,6 +268,9 @@ func (m *Model) submitOperation(click bool) tea.Cmd {
 		return nil
 	}
 	o := *m.pendingOp
+	if o.Draft.Endpoint != m.endpoint || !m.allowAction(o.Draft.Kind, o.Draft.Resource) {
+		return nil
+	}
 	if o.Draft.Resource.Key != "" && !m.hasRenderedResource(o.Draft.Resource, o.Draft.Resource.Kind) {
 		m.status = "Confirmed target changed/disappeared; cancel and select again"
 		return nil
@@ -388,13 +398,15 @@ func (m *Model) drawMenu(c *canvas) {
 	c.box(px, py, pw, ph, "ACTIONS · "+m.section.String())
 	for i, spec := range items {
 		hit := hitRegion{id: "op:" + spec.kind, resource: m.current(), section: m.section, token: m.modalID}
-		if spec.target && m.current().Target == "" {
-			hit.disabled = "Select a resource first"
-		}
+		hit.disabled = m.actionAvailability(spec.kind, m.current())
 		if i == m.menuIndex {
 			c.focus = hit.id
 		}
-		c.button(px+2, py+2+i, spec.label, hit)
+		label := spec.label
+		if hit.disabled != "" {
+			label += " — " + hit.disabled
+		}
+		c.button(px+2, py+2+i, ansi.Truncate(label, pw-8, "…"), hit)
 	}
 	c.button(px+pw-14, py+ph-2, "Cancel", hitRegion{id: "menu-cancel", token: m.modalID})
 }

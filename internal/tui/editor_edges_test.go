@@ -158,6 +158,8 @@ func TestActionMenuKeepsFocusedActionVisible(t *testing.T) {
 	for range len(items) - 1 {
 		key(m, "down")
 	}
+	// Exec needs a running container; retain the focused-row visibility/click assertion.
+	m.rows[docker.Containers][0].State = "running"
 	// Last action must not overlap the Cancel button or extend outside the menu.
 	click := renderedClick(t, m.View(), "[ Exec / Shell ]")
 	m.Update(click())

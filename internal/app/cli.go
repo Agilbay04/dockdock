@@ -39,14 +39,15 @@ func RunCLI(ctx context.Context, args []string, out, stderr io.Writer, terminal 
 	fs := flag.NewFlagSet("dockdock", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var explicit, snapshot string
-	var version, check, help bool
+	var version, about, check, help bool
 	fs.StringVar(&explicit, "context", "", "pin a Docker context (overrides Docker environment)")
 	fs.StringVar(&snapshot, "snapshot", "", "read-only JSON: --snapshot [containers|images|volumes|networks|compose]")
 	fs.BoolVar(&check, "check", false, "read-only Docker daemon readiness check")
 	fs.BoolVar(&version, "version", false, "print version")
+	fs.BoolVar(&about, "about", false, "print ASCII logo and version (no Docker required)")
 	fs.BoolVar(&help, "help", false, "print help")
 	fs.Usage = func() {
-		fmt.Fprintln(out, "dockdock — mouse-enabled Docker and Compose dashboard\nUsage: dockdock [--context NAME] [--help|--version|--check|--snapshot [SECTION]]")
+		fmt.Fprintln(out, "dockdock — mouse-enabled Docker and Compose dashboard\nUsage: dockdock [--context NAME] [--help|--version|--about|--check|--snapshot [SECTION]]")
 		fs.SetOutput(out)
 		fs.PrintDefaults()
 		fs.SetOutput(stderr)
@@ -78,8 +79,16 @@ func RunCLI(ctx context.Context, args []string, out, stderr io.Writer, terminal 
 		fs.Usage()
 		return 0
 	}
+	if about {
+		fmt.Fprint(out, buildinfo.Banner())
+		return 0
+	}
 	if version {
-		fmt.Fprintln(out, "dockdock "+buildinfo.DisplayVersion)
+		if terminal {
+			fmt.Fprint(out, buildinfo.Banner())
+		} else {
+			fmt.Fprintln(out, "dockdock "+buildinfo.DisplayVersion)
+		}
 		return 0
 	}
 	if check && snapshot != "" {

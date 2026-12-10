@@ -11,6 +11,7 @@ func TestAllAdvertisedBrowseShortcuts(t *testing.T) {
 		t.Run(entry.k, func(t *testing.T) {
 			m := NewModel(context.Background(), &fakeBackend{}, "default", "endpoint")
 			m.rows[docker.Containers] = fixtureRows()
+			m.rows[docker.Containers][0].State = "running"
 			key(m, entry.k)
 			if m.pane.mode != entry.mode {
 				t.Fatal(entry.k)
@@ -25,6 +26,9 @@ func TestAllAdvertisedBrowseShortcuts(t *testing.T) {
 		t.Run(k, func(t *testing.T) {
 			m := NewModel(context.Background(), &fakeBackend{}, "default", "endpoint")
 			m.rows[docker.Containers] = fixtureRows()
+			if k == "S" || k == "R" {
+				m.rows[docker.Containers][0].State = "running"
+			}
 			key(m, k)
 			if m.pending == nil {
 				t.Fatal(k)
