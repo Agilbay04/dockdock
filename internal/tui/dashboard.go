@@ -349,7 +349,7 @@ func (m *Model) View() tea.View {
 		state = "WORKING"
 		style = warning
 	}
-	c.put(2, 1, 17, "◈ dockdock "+buildinfo.Version, bright)
+	c.put(2, 1, 17, "◈ dockdock "+buildinfo.DisplayVersion, bright)
 	c.put(mainX, 1, mainW-18, "context · "+m.banner, slate)
 	c.put(w-18, 1, 17, state, style)
 	c.box(1, 3, sidebar-1, h-5, "WORKSPACE")
@@ -415,14 +415,14 @@ func (m *Model) View() tea.View {
 		x += len(b.label) + 5
 	}
 	tableW := mainW
-	detailX := 0
+	detailX, detailW := 0, min(52, 32+max(0, w-112)/3)
 	if w >= 112 {
-		tableW = mainW - 32
+		tableW = mainW - detailW - 1
 		detailX = mainX + tableW + 1
 	}
 	tableH := h - 13
 	if detailX == 0 {
-		tableH = max(6, h-19)
+		tableH -= min(12, max(3, tableH/3))
 	}
 	c.box(mainX, 9, tableW, tableH, "RESOURCES")
 	nameW := max(10, tableW-19)
@@ -437,7 +437,18 @@ func (m *Model) View() tea.View {
 		rowHeight = 2
 	}
 	c.put(mainX+2, 10, nameW, header, muted)
-	c.put(mainX+nameW+2, 10, 14, "STATE / SIZE", muted)
+	column := "STATE"
+	switch m.section {
+	case docker.Images:
+		column = "SIZE"
+	case docker.Volumes:
+		column = "DRIVER"
+	case docker.Networks:
+		column = "DRIVER / SCOPE"
+	case docker.Compose:
+		column = "STATE / SOURCE"
+	}
+	c.put(mainX+nameW+2, 10, 14, column, muted)
 	rows := m.visible()
 	index := m.index(rows)
 	capacity := max(1, (tableH-4)/rowHeight)
@@ -455,6 +466,15 @@ func (m *Model) View() tea.View {
 		value := item.State
 		if value == "" {
 			value = item.Summary
+			if item.Kind == docker.Compose {
+				value = "Unknown"
+				if item.Project != nil {
+					value = "Discovered"
+					if item.Project.Registered {
+						value = "Registered"
+					}
+				}
+			}
 		}
 		stateStyle := st
 		if item.Kind == docker.Containers {
@@ -469,7 +489,7 @@ func (m *Model) View() tea.View {
 			if item.State == "" {
 				value = "○ unknown"
 			}
-			c.put(mainX+2, y+1, tableW-4, "Health: "+docker.HealthEnum(item.Health)+" · Ports: "+docker.PortsText(item), st)
+			c.put(mainX+2, y+1, tableW-4, containerSecondary(item, tableW-4), st)
 		}
 		if item.Kind == docker.Images {
 			c.put(mainX+2, y+1, tableW-4, docker.UsageText(item), st)
@@ -480,34 +500,14 @@ func (m *Model) View() tea.View {
 	if len(rows) == 0 {
 		c.put(mainX+2, 12, tableW-4, "No matching resources", muted)
 	}
-	dx, dy, dw, dh := detailX, 9, 31, tableH
+	dx, dy, dw, dh := detailX, 9, detailW, tableH
 	if detailX == 0 {
 		dx = mainX
 		dy = 9 + tableH
 		dw = mainW
 		dh = h - dy - 4
 	}
-	c.box(dx, dy, dw, dh, "SELECTED")
-	details := []string{r.Name, "ID: " + r.ID, "State: " + r.State, r.Summary}
-	if r.Kind == docker.Containers {
-		details = append(details, "Health: "+docker.HealthEnum(r.Health), "Ports: "+docker.PortsText(r))
-	}
-	if r.Kind == docker.Images {
-		details = append(details, docker.UsageText(r))
-		for _, user := range r.Usage.Containers {
-			details = append(details, user.Name+" · "+user.State)
-		}
-	}
-	if r.MetadataError != "" {
-		details = append(details, r.MetadataError)
-	}
-	details = append(details, "Inspect for full whitelisted details")
-	details = wrap(strings.Join(details, "\n"), dw-4)
-	for i, line := range details {
-		if dy+2+i < dy+dh-1 {
-			c.put(dx+2, dy+2+i, dw-4, line, slate)
-		}
-	}
+	drawSelected(c, r, dx, dy, dw, dh)
 	status := m.status
 	if status == "" {
 		status = "Select a resource · click a toolbar action · auto-refresh 3s"
@@ -541,7 +541,7 @@ func (m *Model) View() tea.View {
 		start := min(m.pane.offset, max(0, len(lines)-capacity))
 		for i := start; i < len(lines) && i-start < capacity; i++ {
 			style := slate
-			if m.pane.mode == "help" && lines[i] != "" && !strings.HasPrefix(lines[i], " ") {
+			if (m.pane.mode == "help" || m.pane.mode == "detail" || m.pane.mode == "stats") && lines[i] != "" && !strings.HasPrefix(lines[i], " ") {
 				style = bright
 			}
 			c.put(px+2, py+2+i-start, pw-6, lines[i], style)

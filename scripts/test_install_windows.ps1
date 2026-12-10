@@ -54,7 +54,7 @@ try {
     if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $hash) { throw 'Installed hash mismatch.' }
     $env:Path = $bin # Child app --version must not depend on Docker or another bin.
     $version = (& dockdock --version | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or $version -notmatch '^dockdock \d+\.\d+\.\d+$') { throw 'Command lookup/version failed.' }
+    if ($LASTEXITCODE -ne 0 -or $version -cnotmatch '^dockdock v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'Command lookup/version failed.' }
     $env:Path = $sessionPath
     # Existing hidden targets must remain visible to overwrite/metadata guards.
     [IO.File]::SetAttributes($target, ([IO.File]::GetAttributes($target) -bor [IO.FileAttributes]::Hidden))

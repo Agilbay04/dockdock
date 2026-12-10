@@ -14,7 +14,7 @@ func TestSnapshotBranding(t *testing.T) {
 	var out struct{ Product, Version string }
 	encoded, _ := json.Marshal(Snapshot{Product: "dockdock", Version: Version})
 	json.Unmarshal(encoded, &out)
-	if out.Product != "dockdock" || out.Version != "1.0.0" {
+	if out.Product != "dockdock" || out.Version != "1.0.1" {
 		t.Fatal(out)
 	}
 }

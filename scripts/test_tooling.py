@@ -30,6 +30,57 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mod.validate_version(value)
 
+class DisplayVersionTests(unittest.TestCase):
+    def setUp(self):
+        self.release = importlib.util.module_from_spec(SPEC)
+        SPEC.loader.exec_module(self.release)
+
+    def test_release_names_have_single_v_but_manifest_stays_numeric(self):
+        import json
+        import subprocess
+        import sys
+        from unittest import mock
+        real_run = subprocess.run
+        with tempfile.TemporaryDirectory(prefix="dockdock-release-names-") as temp:
+            source = Path(temp)
+            version = source / "internal/buildinfo/version.go"
+            version.parent.mkdir(parents=True)
+            version.write_text('package buildinfo\nconst Version = "1.0.0"\nconst DisplayVersion = "v" + Version\n')
+            def build_fixture(command, **kwargs):
+                if command[1] != "build":
+                    return real_run(command, **kwargs)
+                binary = Path(command[command.index("-o") + 1])
+                binary.write_bytes(b"#!/bin/sh\nprintf 'dockdock v1.0.0\\n'\n")
+                binary.chmod(0o755)
+                return subprocess.CompletedProcess(command, 0)
+            with mock.patch.object(sys, "argv", ["release.py", "--source", str(source)]), \
+                 mock.patch.object(self.release.subprocess, "check_output", return_value="fixture toolchain\n"), \
+                 mock.patch.object(self.release.subprocess, "run", side_effect=build_fixture):
+                self.release.main()
+            out = source / "dist/v1.0.0"
+            manifest = json.loads((out / "manifest.json").read_text())
+            expected = {f"dockdock_v1.0.0_{system}_{arch}" + (".zip" if system == "windows" else ".tar.gz")
+                        for system in ("linux", "darwin", "windows") for arch in ("amd64", "arm64")}
+            self.assertEqual(manifest["version"], "1.0.0")
+            self.assertEqual({item["file"] for item in manifest["artifacts"]}, expected)
+            self.assertEqual({path.name for path in out.iterdir()}, expected | {"SHA256SUMS", "manifest.json"})
+            for item in manifest["artifacts"]:
+                self.assertEqual(self.release.sha256(out / item["file"]), item["sha256"])
+                self.assertIn(item["file"], (out / "SHA256SUMS").read_text())
+
+    def test_release_probe_requires_single_v_and_strict_numeric_version(self):
+        with tempfile.TemporaryDirectory(prefix="dockdock-probe-") as temp:
+            binary = Path(temp) / "probe"
+            for text in ("dockdock v1.0.0", "dockdock v0.12.34"):
+                binary.write_text("#!/bin/sh\nprintf '%s\\n' '" + text + "'\n")
+                binary.chmod(0o755)
+                self.assertEqual(self.release.cli_version(binary), text.removeprefix("dockdock v"))
+            for text in ("dockdock 1.0.0", "dockdock vv1.0.0", "dockdock v01.0.0", "dockdock v1.0.0-extra", "prefix dockdock v1.0.0", "dockdock v1.0.0 suffix", "dockdock v1.0.0\\nextra"):
+                with self.subTest(text=text):
+                    binary.write_text("#!/bin/sh\nprintf '%b\\n' '" + text + "'\n")
+                    with self.assertRaises(ValueError):
+                        self.release.cli_version(binary)
+
 class ArchiveTests(unittest.TestCase):
     def setUp(self):
         self.mod = importlib.util.module_from_spec(SPEC)
@@ -75,6 +126,60 @@ class ArchiveTests(unittest.TestCase):
                     self.mod.read_payload(path)
 
 class InstallerTests(unittest.TestCase):
+    def test_legacy_and_prefixed_versions_install_but_invalid_output_preserves_target(self):
+        import hashlib
+        import subprocess
+        import sys
+        scripts = Path(__file__).resolve().parent
+        with tempfile.TemporaryDirectory(prefix="dockdock-version-install-") as temp:
+            root = Path(temp)
+            binary = root / "fixture"
+            artifact = root / "fixture.tar.gz"
+            release = importlib.util.module_from_spec(SPEC)
+            SPEC.loader.exec_module(release)
+            for archived in (False, True):
+                bindir = root / ("archive-bin" if archived else "raw-bin")
+                target = bindir / "dockdock"
+                for text in ("dockdock 1.0.0", "dockdock v1.0.0", "dockdock 0.12.34", "dockdock v0.12.34",
+                             "dockdock vv1.0.0", "dockdock v01.0.0", "dockdock 01.0.0", "dockdock v1.0.0-rc.1",
+                             "prefix dockdock v1.0.0", "dockdock v1.0.0 suffix", "dockdock V1.0.0", "dockdock v1.0.0\\nextra"):
+                    valid = text in ("dockdock 1.0.0", "dockdock v1.0.0", "dockdock 0.12.34", "dockdock v0.12.34")
+                    with self.subTest(archived=archived, text=text):
+                        binary.write_text("#!/bin/sh\nprintf '%b\\n' '" + text + "'\n")
+                        if archived:
+                            release.archive(binary, artifact)
+                        source = artifact if archived else binary
+                        before = target.read_bytes() if target.exists() else None
+                        command = [sys.executable, str(scripts / "install.py"), "--source", str(source),
+                                   "--bin-dir", str(bindir), "--sha256", hashlib.sha256(source.read_bytes()).hexdigest(), "--force"]
+                        result = subprocess.run(command, capture_output=True, text=True, timeout=5)
+                        if valid:
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                            self.assertIn("Installed dockdock v" + text.removeprefix("dockdock ").removeprefix("v") + ":", result.stdout)
+                            self.assertEqual(target.read_bytes(), binary.read_bytes())
+                        else:
+                            self.assertNotEqual(result.returncode, 0)
+                            self.assertEqual(target.read_bytes(), before)
+                        self.assertFalse(list(bindir.glob(".dockdock-*")))
+
+    def test_windows_version_checks_accept_only_legacy_or_single_v_strict_versions(self):
+        # Static grammar parity only; native PowerShell execution is a separate gate.
+        import re
+        for name, variable in (("install.ps1", "versionOutput"), ("test_install_windows.ps1", "version")):
+            script = Path(__file__).with_name(name).read_text()
+            match = re.search(r"\$" + variable + r" -c?notmatch '([^']+)'", script)
+            self.assertIsNotNone(match, name + " must retain an anchored version check")
+            pattern = match[1]
+            self.assertTrue(pattern.startswith("^") and pattern.endswith("$"))
+            for text in ("dockdock 1.0.0", "dockdock v1.0.0", "dockdock 0.12.34", "dockdock v0.12.34"):
+                with self.subTest(script=name, accepted=text):
+                    self.assertIsNotNone(re.fullmatch(pattern, text))
+            for text in ("dockdock vv1.0.0", "dockdock V1.0.0", "dockdock 01.0.0", "dockdock v01.0.0", "dockdock v1.0.0-rc.1",
+                         "prefix dockdock v1.0.0", "dockdock v1.0.0 suffix", "dockdock v1.0.0\nextra", "dockdock ١.0.0"):
+                with self.subTest(script=name, rejected=text):
+                    self.assertIsNone(re.fullmatch(pattern, text))
+            self.assertIn("$" + variable + " -cnotmatch", script, "version matching must be case-sensitive")
+
     def test_windows_zip_types_are_explicitly_loaded(self):
         # Static coverage for Windows PowerShell 5.1; the hosted ZIP install
         # smoke remains the runtime proof for framework assembly resolution.
@@ -235,7 +340,7 @@ class InstallerTests(unittest.TestCase):
             result = subprocess.run(command + ["--sha256", digest], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             output = subprocess.check_output(["dockdock", "--version"], env=dict(os.environ, PATH=str(bindir)), text=True)
-            self.assertEqual(output.strip(), "dockdock 1.0.0")
+            self.assertRegex(output, r"\Adockdock v?(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\r?\n?\Z")
             self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
             self.assertEqual(subprocess.run(command + ["--force"], capture_output=True).returncode, 0)
             self.assertFalse(list(bindir.glob(".dockdock-*")))

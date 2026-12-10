@@ -86,7 +86,7 @@ try {
     if ((Get-Item -Force -LiteralPath $stage).Length -gt $limit) { throw 'Binary exceeds 128 MiB.' }
     # --version exits before Docker discovery. Execute only artifacts you trust.
     $versionOutput = (& $stage --version 2>&1 | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or $versionOutput -cnotmatch '^dockdock (0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'Staged executable failed dockdock --version verification.' }
+    if ($LASTEXITCODE -ne 0 -or $versionOutput -cnotmatch '^dockdock v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'Staged executable failed dockdock --version verification.' }
     if (Test-Path -LiteralPath $target) {
         if (-not $Force) { throw 'Target appeared during install; refusing overwrite.' }
         # Replace is atomic on a supported same-volume Windows filesystem; fail closed otherwise.

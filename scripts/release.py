@@ -24,9 +24,10 @@ def validate_version(value):
     return value
 
 
-def cli_version(binary):
+def cli_version(binary, allow_legacy=False):
     result = subprocess.run([str(binary), "--version"], check=True, capture_output=True, text=True, timeout=15)
-    match = re.fullmatch(r"dockdock ([0-9]+\.[0-9]+\.[0-9]+)\r?\n?", result.stdout)
+    prefix = "v?" if allow_legacy else "v"
+    match = re.fullmatch(r"dockdock " + prefix + r"([0-9]+\.[0-9]+\.[0-9]+)\r?\n?", result.stdout)
     if not match:
         raise ValueError("staged executable did not identify as dockdock")
     return validate_version(match[1])
@@ -127,7 +128,7 @@ def main():
         for system, arch in TARGETS:
             binary = work / ("dockdock.exe" if system == "windows" else "dockdock")
             subprocess.run(base + [str(binary), "./cmd/dockdock"], cwd=source, env=dict(env, GOOS=system, GOARCH=arch, GOAMD64="v1", GOARM64="v8.0"), check=True)
-            filename = f"dockdock_{version}_{system}_{arch}" + (".zip" if system == "windows" else ".tar.gz")
+            filename = f"dockdock_v{version}_{system}_{arch}" + (".zip" if system == "windows" else ".tar.gz")
             path = publish / filename
             archive(binary, path, system == "windows")
             records.append(dict(file=filename, os=system, arch=arch, sha256=sha256(path), binary_sha256=sha256(binary)))

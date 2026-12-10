@@ -692,8 +692,14 @@ runs a native `--version` probe to confirm it, then builds with `CGO_ENABLED=0`,
 | darwin (macOS) | amd64, arm64 | `.tar.gz` | `dockdock` |
 | windows | amd64, arm64 | `.zip` | `dockdock.exe` |
 
-Default output: ignored `dist/v1.0.0/`, containing six archives named
-`dockdock_1.0.0_OS_ARCH.EXT`, `manifest.json`, and `SHA256SUMS`.
+Default output: ignored `dist/v1.0.1/`, containing six archives named
+`dockdock_v1.0.1_OS_ARCH.EXT`, `manifest.json`, and `SHA256SUMS`.
+New maintainer builds display `dockdock v1.0.1`; machine-readable snapshot and
+manifest versions remain `1.0.1`. The already-published v1.0.0 assets linked in
+the user walkthrough retain their original `dockdock_1.0.0_...` names and legacy
+version output. This build convention does not rename or replace published
+assets; archive names and download instructions must be aligned when a new
+release is explicitly published.
 `SHA256SUMS` covers the archives and manifest; manifest records binary hashes,
 archive hashes, source-file hashes, version and actual Go toolchain. It has no
 wall-clock timestamps. ZIP/TAR/GZIP metadata is normalized. Repeated builds

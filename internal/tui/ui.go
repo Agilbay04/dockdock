@@ -94,6 +94,9 @@ func (m *Model) openPane(mode string) tea.Cmd {
 		case "stats":
 			text, err = backend.Stats(ctx, r)
 		}
+		if err == nil && (mode == "detail" || mode == "stats") {
+			text = detailPresentation(r, text, mode == "stats")
+		}
 		return paneMsg{generation: generation, content: text, err: err}
 	}
 }
@@ -132,6 +135,23 @@ func (m *Model) paneLines() []string {
 	w := m.width - 2
 	if m.width >= 76 && m.height >= 22 {
 		w = min(96, m.width-6) - 6
+	}
+	if m.pane.mode == "detail" || m.pane.mode == "stats" {
+		var lines []string
+		for _, line := range strings.Split(m.pane.content, "\n") {
+			if strings.HasPrefix(line, "  ") && w > 4 {
+				for i, part := range wrap(strings.TrimPrefix(line, "  "), w-4) {
+					indent := "  "
+					if i > 0 {
+						indent = "    "
+					}
+					lines = append(lines, indent+part)
+				}
+			} else {
+				lines = append(lines, wrap(line, max(1, w))...)
+			}
+		}
+		return lines
 	}
 	return wrap(m.pane.content, max(1, w))
 }

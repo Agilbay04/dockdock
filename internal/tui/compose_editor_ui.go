@@ -161,6 +161,11 @@ func (e *composeEditor) insert(text string) {
 	if e.preview || e.picker || e.saving || !utf8.ValidString(text) || len(e.text)+len(text) > docker.ComposeFileLimit {
 		return
 	}
+	// Some terminals encode pasted line breaks as lone CR. Preserve existing
+	// CRLF pairs and all indentation, but make lone CR visible as editor lines.
+	if strings.ContainsRune(text, '\r') {
+		text = strings.NewReplacer("\r\n", "\r\n", "\r", "\n").Replace(text)
+	}
 	r := []rune(e.text)
 	e.cursor = snapGrapheme(e.text, min(e.cursor, len(r)), false)
 	e.text = string(r[:e.cursor]) + text + string(r[e.cursor:])

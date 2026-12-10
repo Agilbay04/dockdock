@@ -79,7 +79,7 @@ func RunCLI(ctx context.Context, args []string, out, stderr io.Writer, terminal 
 		return 0
 	}
 	if version {
-		fmt.Fprintln(out, "dockdock "+buildinfo.Version)
+		fmt.Fprintln(out, "dockdock "+buildinfo.DisplayVersion)
 		return 0
 	}
 	if check && snapshot != "" {

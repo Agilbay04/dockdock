@@ -52,7 +52,7 @@ def install(source, bin_dir, expected=None, force=False):
             stream.flush()
             os.fsync(stream.fileno())
         staged.chmod(0o755)
-        version = cli_version(staged)  # no Docker needed; failure leaves old binary intact
+        version = cli_version(staged, allow_legacy=True)  # accept published legacy binaries; no Docker needed
         if force:
             os.replace(staged, target)
         else:
@@ -77,7 +77,7 @@ def main():
         target, version = install(args.source, args.bin_dir, args.sha256, args.force)
     except Exception as error:
         parser.exit(1, f"Not installed: {error}\n")
-    print(f"Installed dockdock {version}: {target}")
+    print(f"Installed dockdock v{version}: {target}")
     print("No Docker install, daemon start, or PATH/profile edits were performed.")
     print("For this shell only, run: export PATH=" + shlex.quote(str(target.parent)) + ':"$PATH"')
     print("Then: dockdock --version  (open a new terminal after any manual persistent PATH change)")
