@@ -4,7 +4,7 @@
   <img src="assets/branding/logo-transparent.png" width="280" alt="dockdock pixel-art logo">
 </p>
 
-A mouse-enabled terminal dashboard for Docker containers, Compose projects, images, volumes and networks. One Go binary, no browser, web server or background service. Communication is **dockdock → Docker CLI → your selected Docker daemon**; dockdock does not use a Docker SDK or install Docker.
+A mouse-enabled terminal dashboard for Docker containers, Compose projects, images, volumes and networks. One Go binary, no browser, web server or background service. Communication is **dockdock → Docker CLI → your selected Docker daemon**; dockdock does not use a Docker SDK.
 
 ## Install and run
 
