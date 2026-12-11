@@ -64,26 +64,26 @@ Linux/amd64 has real Docker/terminal runtime coverage. Historical hosted CI cove
 
 ## Screenshots
 
-Four actual dockdock v1.0.2 terminal captures, rasterized from a local PTY—not mockups. They show existing Docling, Mailpit and Elasticsearch resources in read-only views; no container action was executed. Sensitive local paths are redacted where present; sidebar counts are host-wide. [Capture index](docs/screenshots/README.md).
+Four real terminal captures of dockdock v1.0.2, rendered directly from a local PTY session—not mockups. They show live local Docker resources in read-only views with no container actions executed. Sensitive local paths are redacted, and sidebar counts reflect the full host environment. [Capture index](docs/screenshots/README.md).
 
-**Containers** — the existing Docling container selected, with continuous row highlighting and its Selected summary.
+**Containers** — an active container selected, showing continuous row highlighting and the Selected summary panel.
 
-![Docling container dashboard](docs/screenshots/containers.png)
+![Containers dashboard](docs/screenshots/containers.png)
 
 <details>
 <summary>Actions, Images and Inspect</summary>
 
-**Actions** — available and disabled lifecycle actions for the stopped Mailpit container; no action executed.
+**Actions** — context-aware lifecycle actions (available and disabled states) for a stopped container; no actions were executed.
 
-![Mailpit contextual Actions](docs/screenshots/actions.png)
+![Contextual Actions menu](docs/screenshots/actions.png)
 
-**Images** — the existing Docling image, size and consumer summary.
+**Images** — local image listing showing image details, disk size, and active container usage.
 
-![Docling image and usage](docs/screenshots/images.png)
+![Images view and usage summary](docs/screenshots/images.png)
 
-**Inspect** — readable, read-only details for the existing Elasticsearch container.
+**Inspect** — formatted, read-only configuration and runtime details for a selected container.
 
-![Elasticsearch container detail](docs/screenshots/inspect.png)
+![Container Inspect view](docs/screenshots/inspect.png)
 
 </details>
 

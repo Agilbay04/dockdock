@@ -1,13 +1,13 @@
 # Key-feature gallery
 
-Actual dockdock v1.0.2 PTY cells, rasterized to PNG—not mockups.
-The existing Docling, Mailpit and Elasticsearch resources were viewed read-only;
-no lifecycle action, Exec, log or raw Compose-source view was run for these captures.
-Sensitive local paths are redacted where present. Sidebar counts are host-wide.
+Authentic dockdock v1.0.2 PTY cells, rasterized directly to PNG—not mockups.
+Live local Docker resources were captured in read-only views;
+no lifecycle actions, Exec sessions, logs, or raw Compose-source views were triggered during capture.
+Sensitive local paths are redacted where present. Sidebar counts reflect the full host environment.
 
-- [Containers](containers.png): existing Docling container and Selected summary.
-- [Actions](actions.png): stopped Mailpit, with available and disabled actions; nothing executed.
-- [Images](images.png): existing Docling image, size and consumer summary.
-- [Inspect](inspect.png): read-only Elasticsearch container detail.
+- [Containers](containers.png): active container view and Selected summary panel.
+- [Actions](actions.png): stopped container contextual menu showing available and disabled actions; nothing executed.
+- [Images](images.png): local image listing with disk size and active container usage summary.
+- [Inspect](inspect.png): formatted, read-only container configuration and runtime details.
 
 [Capture hashes and provenance](captures.json) · [Project README](../../README.md)
