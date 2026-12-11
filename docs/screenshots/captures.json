@@ -1,26 +1,31 @@
 {
-  "binary_sha256": "cf667c0044f5174793a23131881e58a090bc51f684ba33d81b43def802d128d0",
-  "provenance": "Actual v1.0.1 PTY cells rasterized; disposable ownership-labeled demo resources; local paths redacted before rendering; sidebar counts are host-wide.",
+  "binary_sha256": "88f78fdf5343001036bc8ef28b1c95af70f8bc14041e82920f94000d0da187bb",
+  "version": "1.0.2",
+  "provenance": "Actual v1.0.2 PTY cells rasterized to PNG; user-authorized existing Docling, Elasticsearch and Mailpit resources; read-only session; personal paths redacted where present; sidebar counts are host-wide.",
   "captures": [
     {
       "file": "containers.png",
-      "sha256": "e1075b70a294f83de5804d3d6628c5b8b3c0ad1aaf00afdf728936002c7a52dd",
-      "stage": "Containers dashboard with running owned demo selected"
+      "sha256": "e50f3a5d414d91b6cb90e405723a3ab7a4263a6454e400f9569d665fbdbe2c09",
+      "stage": "Existing docling-serve container and Selected summary; read-only",
+      "redacted_rows": []
     },
     {
       "file": "actions.png",
-      "sha256": "c7a817c83c0893176025433d7bb6259c3a529c71add09aff5920028f3508abc2",
-      "stage": "Contextual Actions for stopped owned container; no action executed"
-    },
-    {
-      "file": "compose-editor.png",
-      "sha256": "8081699114623fe1cb5d67336e7682290ad26058a1d5f97aa426692a1a153b33",
-      "stage": "Syntax-highlighted Compose source; unsaved edit, no Save or Up"
+      "sha256": "e955b03c3046e00b0e5789c0278983f5ed157a354fa9f08c7651c831d4fe835b",
+      "stage": "Existing stopped Mailpit container Actions; no action executed",
+      "redacted_rows": []
     },
     {
       "file": "inspect.png",
-      "sha256": "9563a0bc225ab8f47e7aa83bef0e49974427be10270189bf1996b90b58ed05f1",
-      "stage": "Read-only container detail; owned demo resource"
+      "sha256": "4fe3cabffc0f9d50810e95e4fedd01b0c336b2b576db61ff292e2daad4e89735",
+      "stage": "Read-only existing Elasticsearch container detail; no logs or source read",
+      "redacted_rows": []
+    },
+    {
+      "file": "images.png",
+      "sha256": "69936146b67afa4db3a4630a6ded9929866048565bc7c86136df389f707f56f9",
+      "stage": "Existing Docling image, size and consumer summary; read-only",
+      "redacted_rows": []
     }
   ]
 }

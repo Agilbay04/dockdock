@@ -15,7 +15,7 @@ func TestHelpAboutPointerScrollableAtMinimumSize(t *testing.T) {
 		t.Fatal("logo permanently occupies dashboard")
 	}
 	key(m, "?")
-	if strings.Contains(m.pane.content, buildinfo.Logo) || !strings.Contains(m.pane.content, "dockdock v1.0.1") || !strings.Contains(m.pane.content, "dockdock --about") {
+	if strings.Contains(m.pane.content, buildinfo.Logo) || !strings.Contains(m.pane.content, "dockdock v1.0.2") || !strings.Contains(m.pane.content, "dockdock --about") {
 		t.Fatal("help must use a short version/About pointer, not the full ASCII logo")
 	}
 	first := ansi.Strip(m.View().Content)

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.2 — 2026-12-11
+
+### Fixed
+
+- Fill selected table rows across their complete hit area, including secondary lines and padding; preserve lifecycle foreground colors without slate-background gaps.
+- Match sidebar focus to its two-line clickable tile and give focused disabled Actions a visible selection without enabling them.
+- Highlight only the active form input and show the Compose editor caret only while text owns focus; Save/Cancel focus does not edit source.
+- Fill selected source-picker rows through long and wide filename truncation.
+
+### Changed
+
+- Refresh the compact four-image README gallery with actual read-only Docling, Mailpit and Elasticsearch sessions.
+
+### Distribution
+
+Six Linux/macOS/Windows amd64/arm64 archives and checksum-bound installation helpers. Previous release tags and assets remain unchanged. Native Docker/TUI coverage remains Linux/amd64; cross-builds and installer smoke are not native Windows/macOS application certification.
+
 ## 1.0.1 — 2026-12-10
 
 ### Fixed

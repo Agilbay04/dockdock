@@ -45,7 +45,7 @@ func TestLogoMatchesSuppliedPixelGrid(t *testing.T) {
 			t.Fatalf("pixel row %d: %q want %q", y, got[y], expected.String())
 		}
 	}
-	if Banner() != Logo+"\n\ndockdock v1.0.1\n" {
+	if Banner() != Logo+"\n\ndockdock v1.0.2\n" {
 		t.Fatal("unstable about banner contract")
 	}
 }

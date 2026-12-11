@@ -360,7 +360,11 @@ func (m *Model) drawForm(c *canvas) {
 		if len(field.choices) > 0 {
 			v = "‹ " + v + " ›"
 		}
-		c.put(px+2, y+1, pw-4, " "+v, selectedStyle)
+		valueStyle := inputStyle
+		if i == f.focus {
+			valueStyle = selectedStyle
+		}
+		c.put(px+2, y+1, pw-4, " "+v, valueStyle)
 		c.region(px+2, y, pw-4, 2, hitRegion{id: fmt.Sprintf("field:%d", i), token: m.modalID})
 	}
 	hint := ""

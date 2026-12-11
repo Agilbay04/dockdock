@@ -3,7 +3,7 @@
 ## Quick online installation
 
 Download the standalone bootstrap from the latest stable release, or use
-[manual installation](#manual-installation-no-python) for v1.0.1.
+[manual installation](#manual-installation-no-python) for v1.0.2.
 
 Use a normal terminal, not Administrator/root. Download to a file, optionally
 review it in an editor, then run it. **Do not pipe downloads into a shell.**
@@ -22,7 +22,7 @@ python3 ./install-online.py
 
 Optional review between commands: open `install-online.py` in your editor.
 `python3 ./install-online.py --help` lists options. To deliberately pin or
-upgrade, run `python3 ./install-online.py --version v1.0.1` and add `--force`
+upgrade, run `python3 ./install-online.py --version v1.0.2` and add `--force`
 **only** when replacing an inspected existing executable. `--bin-dir` selects a
 private user-owned bin directory; `--architecture amd64` / `arm64` overrides CPU
 detection. On Apple Silicon use a native terminal rather than Rosetta unless
@@ -63,7 +63,7 @@ Use `Get-Help .\install-online.ps1 -Detailed` for options. Defaults detect the
 **OS** CPU (including WOW64), not just process bitness; if detection fails,
 check Settings → System → About and explicitly select `-Architecture amd64` or
 `-Architecture arm64`. Only 64-bit AMD64/ARM64 operating systems are supported.
-To pin/upgrade: `.\install-online.ps1 -Version v1.0.1` with `-Force` only for
+To pin/upgrade: `.\install-online.ps1 -Version v1.0.2` with `-Force` only for
 intentional replacement. `-BinDir` selects another user bin.
 
 Default full-path verification (quoted paths require `&`):
@@ -96,7 +96,7 @@ manual fallback; do not bypass policy, SmartScreen, or other security controls.
   are capped at 2 MiB each; an archive is capped at 129 MiB.
 - Unique, well-formed exact filename SHA256 entries. The same-release manifest
   must agree with the selected archive name, OS/CPU, release and hash. Both legacy
-  `dockdock_1.0.0_...` and new `dockdock_v1.0.1_...` naming are supported **when
+  `dockdock_1.0.0_...` and new `dockdock_v1.0.2_...` naming are supported **when
   present in that release**.
 - Every downloaded offline helper (`install.py` + `release.py` on Unix;
   `install.ps1` on Windows) is SHA256-verified **before import/execution** in a
@@ -123,7 +123,7 @@ run `dockdock --check` to diagnose separately configured Docker connectivity.
 
 This secondary fallback downloads the **binary for your OS and CPU** directly.
 You do not need Go, Git, a repository clone, Python, or administrator access.
-The manual walkthrough below uses the **v1.0.1** throughout; do not
+The manual walkthrough below uses the **v1.0.2** throughout; do not
 mix archives/checksums/helpers from different releases.
 
 - [Before you start](#before-you-start)
@@ -153,7 +153,7 @@ mix archives/checksums/helpers from different releases.
    dockdock does not install Docker, start its engine, or change its permissions.
    `docker compose` is also required for Compose features. `--version` and
    `--help` work without Docker, so test installation with `--version` first.
-6. The commands download from the project's [official v1.0.1 release](https://github.com/Agilbay04/dockdock/releases/tag/v1.0.1).
+6. The commands download from the project's [official v1.0.2 release](https://github.com/Agilbay04/dockdock/releases/tag/v1.0.2).
    Checksum verification detects corruption, **not independent authenticity**:
    the files and hashes come from the same release account. Trust that source
    before executing anything. Assets are unsigned; macOS binaries are not
@@ -184,8 +184,8 @@ $arch = Read-Host 'Archive CPU: enter amd64 or arm64 (check Settings > System > 
 if ($arch -cnotin @('amd64', 'arm64')) {
     throw 'Enter exactly amd64 or arm64 after checking your OS and processor.'
 }
-$archive = "dockdock_v1.0.1_windows_$arch.zip"
-$release = 'https://github.com/Agilbay04/dockdock/releases/download/v1.0.1'
+$archive = "dockdock_v1.0.2_windows_$arch.zip"
+$release = 'https://github.com/Agilbay04/dockdock/releases/download/v1.0.2'
 $workDir = Join-Path ([IO.Path]::GetTempPath()) ('dockdock-install-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $workDir | Out-Null
 Set-Location -LiteralPath $workDir
@@ -247,7 +247,7 @@ Copy-Item -LiteralPath '.\extracted\dockdock.exe' -Destination $exe
 & $exe --version
 ```
 
-Expected final output: **`dockdock v1.0.1`**. This full-path invocation does not
+Expected final output: **`dockdock v1.0.2`**. This full-path invocation does not
 need PATH. If it fails, stop and inspect the error before changing PATH.
 Manual extraction/copying does not provide the optional installer's strict
 archive/destination checks or atomic upgrade behavior.
@@ -298,7 +298,7 @@ docker compose version
 dockdock --check
 ```
 
-- `dockdock --version` must print `dockdock v1.0.1`.
+- `dockdock --version` must print `dockdock v1.0.2`.
 - `docker version` must reach the server, not merely display the client version.
 - `docker compose version` is needed for Compose features.
 - If the engine check succeeds, start the dashboard:
@@ -348,8 +348,8 @@ refuses an existing binary, and needs neither Python nor an installer script.
     fi
     work_dir="$(mktemp -d)"
     cd "$work_dir"
-    archive="dockdock_v1.0.1_linux_$arch.tar.gz"
-    release='https://github.com/Agilbay04/dockdock/releases/download/v1.0.1'
+    archive="dockdock_v1.0.2_linux_$arch.tar.gz"
+    release='https://github.com/Agilbay04/dockdock/releases/download/v1.0.2'
     printf 'Downloading %s\n' "$archive"
     curl --fail --location --output "$archive" "$release/$archive"
     curl --fail --location --output SHA256SUMS "$release/SHA256SUMS"
@@ -363,7 +363,7 @@ refuses an existing binary, and needs neither Python nor an installer script.
 )
 ```
 
-Expected: the archive's checksum reports **`OK`**, then **`dockdock v1.0.1`**.
+Expected: the archive's checksum reports **`OK`**, then **`dockdock v1.0.2`**.
 Downloads stay in the fresh temporary folder. Your system cleans temporary files
 according to its own policy. Required command-line tools: `curl`, `tar`, `awk`,
 `sha256sum`, `mktemp`, and `install`; install missing tools through your
@@ -465,8 +465,8 @@ not the Linux `sha256sum` command.
     fi
     work_dir="$(mktemp -d)"
     cd "$work_dir"
-    archive="dockdock_v1.0.1_darwin_$arch.tar.gz"
-    release='https://github.com/Agilbay04/dockdock/releases/download/v1.0.1'
+    archive="dockdock_v1.0.2_darwin_$arch.tar.gz"
+    release='https://github.com/Agilbay04/dockdock/releases/download/v1.0.2'
     printf 'Downloading %s\n' "$archive"
     curl --fail --location --output "$archive" "$release/$archive"
     curl --fail --location --output SHA256SUMS "$release/SHA256SUMS"
@@ -480,7 +480,7 @@ not the Linux `sha256sum` command.
 )
 ```
 
-Expected: checksum **`OK`**, then **`dockdock v1.0.1`**. The download folder is
+Expected: checksum **`OK`**, then **`dockdock v1.0.2`**. The download folder is
 temporary. Required tools: `curl`, `tar`, `awk`, `shasum`, `mktemp`, and `install`.
 If macOS blocks execution, follow its security policy. Do **not** disable
 Gatekeeper or remove quarantine attributes just to force an unsigned,
@@ -664,33 +664,33 @@ Never pipe a network response into a shell.
 
 Download links for the optional files:
 
-- [install.ps1](https://github.com/Agilbay04/dockdock/releases/download/v1.0.1/install.ps1) — Windows only.
-- [install.sh](https://github.com/Agilbay04/dockdock/releases/download/v1.0.1/install.sh),
-  [install.py](https://github.com/Agilbay04/dockdock/releases/download/v1.0.1/install.py), and
-  [release.py](https://github.com/Agilbay04/dockdock/releases/download/v1.0.1/release.py)
+- [install.ps1](https://github.com/Agilbay04/dockdock/releases/download/v1.0.2/install.ps1) — Windows only.
+- [install.sh](https://github.com/Agilbay04/dockdock/releases/download/v1.0.2/install.sh),
+  [install.py](https://github.com/Agilbay04/dockdock/releases/download/v1.0.2/install.py), and
+  [release.py](https://github.com/Agilbay04/dockdock/releases/download/v1.0.2/release.py)
   — Linux/macOS: keep **all three** together; Python **3.9+** is required for
   this optional installer, not for dockdock itself.
-- [SHA256SUMS](https://github.com/Agilbay04/dockdock/releases/download/v1.0.1/SHA256SUMS)
-  and [manifest.json](https://github.com/Agilbay04/dockdock/releases/download/v1.0.1/manifest.json).
+- [SHA256SUMS](https://github.com/Agilbay04/dockdock/releases/download/v1.0.2/SHA256SUMS)
+  and [manifest.json](https://github.com/Agilbay04/dockdock/releases/download/v1.0.2/manifest.json).
 
 From a folder containing the already verified archive and helpers, examples for
 **amd64** (change the archive filename to `arm64` if that is your selected CPU):
 
 ```powershell
 # Windows PowerShell: review/verify install.ps1 before running it.
-.\install.ps1 -Source '.\dockdock_v1.0.1_windows_amd64.zip' -AddToUserPath
+.\install.ps1 -Source '.\dockdock_v1.0.2_windows_amd64.zip' -AddToUserPath
 ```
 
 Run **only the block for your OS**, not both:
 
 ```sh
 # Linux, Bash/Zsh:
-sh ./install.sh --source ./dockdock_v1.0.1_linux_amd64.tar.gz
+sh ./install.sh --source ./dockdock_v1.0.2_linux_amd64.tar.gz
 ```
 
 ```sh
 # macOS, Bash/Zsh:
-sh ./install.sh --source ./dockdock_v1.0.1_darwin_amd64.tar.gz
+sh ./install.sh --source ./dockdock_v1.0.2_darwin_amd64.tar.gz
 ```
 
 The installers also accept the verified local
@@ -768,7 +768,7 @@ and deterministic packaging.
 
 Historical hosted CI has passed native Linux/macOS unit tests, race checks, vet
 and Unix installer tests, plus native Windows build and PowerShell installer
-smoke; these results do not certify the v1.0.1 commit's native checks.
+smoke; these results do not certify the v1.0.2 commit's native checks.
 Windows smoke covers raw/ZIP installation and upgrades, hidden paths and
 junction rejection. Linux/amd64 has real Docker/terminal coverage. Cross-builds
 for all six targets do not establish every architecture's runtime behavior;
@@ -813,12 +813,12 @@ runs a native `--version` probe to confirm it, then builds with `CGO_ENABLED=0`,
 | darwin (macOS) | amd64, arm64 | `.tar.gz` | `dockdock` |
 | windows | amd64, arm64 | `.zip` | `dockdock.exe` |
 
-Default output: ignored `dist/v1.0.1/`, containing six archives named
-`dockdock_v1.0.1_OS_ARCH.EXT`, `manifest.json`, and `SHA256SUMS`.
-New maintainer builds display `dockdock v1.0.1`; machine-readable snapshot and
-manifest versions remain `1.0.1`. The already-published v1.0.0 assets retain
+Default output: ignored `dist/v1.0.2/`, containing six archives named
+`dockdock_v1.0.2_OS_ARCH.EXT`, `manifest.json`, and `SHA256SUMS`.
+New maintainer builds display `dockdock v1.0.2`; machine-readable snapshot and
+manifest versions remain `1.0.2`. The already-published v1.0.0 assets retain
 their original `dockdock_1.0.0_...` names and legacy version output; they are
-not renamed or replaced. The v1.0.1 release includes the six archives plus
+not renamed or replaced. The v1.0.2 release includes the six archives plus
 `install.py`, `install.ps1`, `install.sh`, `release.py`, `install-online.py`,
 `install-online.ps1`, `LICENSE`, `manifest.json`, and `SHA256SUMS`.
 `SHA256SUMS` covers the archives and manifest; manifest records binary hashes,

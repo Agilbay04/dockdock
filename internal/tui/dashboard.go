@@ -45,6 +45,7 @@ var (
 	muted         = slate.Foreground(lipgloss.Color("#94a3b8"))
 	bright        = slate.Foreground(lipgloss.Color("#67e8f9")).Bold(true)
 	selectedStyle = slate.Background(lipgloss.Color("#164e63")).Foreground(lipgloss.Color("#ecfeff"))
+	inputStyle    = slate.Background(lipgloss.Color("#111e31"))
 	warning       = slate.Foreground(lipgloss.Color("#fbbf24"))
 	danger        = slate.Foreground(lipgloss.Color("#fca5a5"))
 	activeStyle   = slate.Foreground(lipgloss.Color("#4ade80"))
@@ -78,6 +79,9 @@ func (c *canvas) button(x, y int, label string, hit hitRegion) {
 	}
 	if hit.disabled != "" {
 		style = muted
+		if c.focus == hit.id {
+			style = style.Background(selectedStyle.GetBackground())
+		}
 	}
 	if c.hover == hit.id && c.focus != hit.id && hit.disabled == "" {
 		style = bright.Underline(true)
@@ -374,7 +378,8 @@ func (m *Model) View() tea.View {
 			st = selectedStyle
 		}
 		c.put(2, y, sidebar-3, label, st)
-		c.put(5, y+1, sidebar-6, fmt.Sprintf("%d loaded", len(m.rows[s])), muted)
+		c.put(2, y+1, sidebar-3, "", st)
+		c.put(5, y+1, sidebar-6, fmt.Sprintf("%d loaded", len(m.rows[s])), muted.Background(st.GetBackground()))
 		c.region(2, y, sidebar-3, 2, hitRegion{id: "section", section: s, token: m.modalID})
 	}
 	c.button(2, h-5, "Help", hitRegion{id: "help", token: m.modalID})
@@ -464,7 +469,9 @@ func (m *Model) View() tea.View {
 		if i == index {
 			st = selectedStyle
 		}
-		c.put(mainX+1, y, tableW-2, "", st)
+		for row := 0; row < rowHeight; row++ {
+			c.put(mainX+1, y+row, tableW-2, "", st)
+		}
 		c.put(mainX+2, y, nameW, item.Name, st)
 		value := item.State
 		if value == "" {
@@ -488,6 +495,7 @@ func (m *Model) View() tea.View {
 			case "exited", "created", "dead":
 				stateStyle = danger
 			}
+			stateStyle = stateStyle.Background(st.GetBackground())
 			value = "● " + item.State
 			if item.State == "" {
 				value = "○ unknown"

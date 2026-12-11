@@ -499,7 +499,7 @@ func (m *Model) drawSource(c *canvas) {
 		for i := start; i < len(e.project.Files) && i < start+capacity; i++ {
 			style := slate
 			if i == e.index {
-				style = bright
+				style = selectedStyle
 			}
 			id := fmt.Sprintf("source-file:%d", i)
 			c.put(px+2, py+3+i-start, pw-4, fmt.Sprintf("%d  %s · %s", i+1, filepath.Base(e.project.Files[i]), e.project.Files[i]), style)
@@ -542,7 +542,7 @@ func (m *Model) drawSource(c *canvas) {
 		for i := start; i < len(lines) && i < start+capacity; i++ {
 			c.put(px+2, py+3+i-start, 5, fmt.Sprintf("%4d", i+1), muted)
 			caret := -1
-			if !e.preview && i == row {
+			if !e.preview && e.focus == 0 && i == row {
 				caret = cursorCell
 			}
 			c.yamlSourceLine(px+8, py+3+i-start, pw-10, horizontal, lines[i], caret)

@@ -45,11 +45,11 @@ func TestVersionLogoPreservesMachineProbe(t *testing.T) {
 			t.Fatalf("code=%d stderr=%q", code, stderr.String())
 		}
 		if !terminal {
-			if out.String() != "dockdock v1.0.1\n" {
+			if out.String() != "dockdock v1.0.2\n" {
 				t.Fatalf("machine version changed: %q", out.String())
 			}
 		} else {
-			if !strings.Contains(out.String(), "####++") || !strings.HasSuffix(out.String(), "dockdock v1.0.1\n") {
+			if !strings.Contains(out.String(), "####++") || !strings.HasSuffix(out.String(), "dockdock v1.0.2\n") {
 				t.Fatalf("missing interactive logo/version: %q", out.String())
 			}
 			for _, r := range out.String() {

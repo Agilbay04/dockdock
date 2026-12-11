@@ -40,7 +40,7 @@ are supported.
 The defaults are `~/.local/bin/dockdock` and
 `$env:LOCALAPPDATA\dockdock\bin\dockdock.exe`. Existing executables are refused;
 use `--force` / `-Force` only for an intentional upgrade. Pin a release with
-`--version v1.0.1` / `-Version v1.0.1`. Unix prints a separate session-PATH
+`--version v1.0.2` / `-Version v1.0.2`. Unix prints a separate session-PATH
 command; it never edits startup files. Windows changes User PATH **only** with
 `-AddToUserPath`; completely restart Windows Terminal/VS Code afterward.
 A child installer cannot update its parent shell's environment.
@@ -60,30 +60,30 @@ dockdock
 
 Requires Docker CLI on PATH, access to a running engine, and an interactive terminal. Compose actions also require the `docker compose` plugin. Help/version work without Docker. Minimum dashboard size: **76×22**; **144×42 or larger** is recommended. Full confirmation text must fit before an operation can execute.
 
-Linux/amd64 has real Docker/terminal runtime coverage. Historical hosted CI covers native Linux/macOS unit, race, vet and offline installer checks, plus native Windows build/offline installer smoke; this is not confirmation of the v1.0.1 commit's native checks. This does not establish native macOS/Windows Docker or terminal behavior, Windows private-registry ACL safety, or runtime coverage for every architecture. Assets are unsigned; macOS assets are not notarized.
+Linux/amd64 has real Docker/terminal runtime coverage. Historical hosted CI covers native Linux/macOS unit, race, vet and offline installer checks, plus native Windows build/offline installer smoke; this is not confirmation of the v1.0.2 commit's native checks. This does not establish native macOS/Windows Docker or terminal behavior, Windows private-registry ACL safety, or runtime coverage for every architecture. Assets are unsigned; macOS assets are not notarized.
 
 ## Screenshots
 
-Four actual dockdock v1.0.1 terminal captures, rasterized from a local PTY with disposable demo resources—not mockups. Local paths are redacted; sidebar counts are host-wide. [Capture index](docs/screenshots/README.md).
+Four actual dockdock v1.0.2 terminal captures, rasterized from a local PTY—not mockups. They show existing Docling, Mailpit and Elasticsearch resources in read-only views; no container action was executed. Sensitive local paths are redacted where present; sidebar counts are host-wide. [Capture index](docs/screenshots/README.md).
 
-**Containers** — a running demo selected, with its Selected summary.
+**Containers** — the existing Docling container selected, with continuous row highlighting and its Selected summary.
 
-![Containers dashboard](docs/screenshots/containers.png)
+![Docling container dashboard](docs/screenshots/containers.png)
 
 <details>
-<summary>Actions, Compose editor and Inspect</summary>
+<summary>Actions, Images and Inspect</summary>
 
-**Actions** — available and disabled lifecycle actions for a stopped demo; no action executed.
+**Actions** — available and disabled lifecycle actions for the stopped Mailpit container; no action executed.
 
-![Contextual Actions for a stopped container](docs/screenshots/actions.png)
+![Mailpit contextual Actions](docs/screenshots/actions.png)
 
-**Compose editor** — syntax-highlighted source with an unsaved edit; no Save or Up.
+**Images** — the existing Docling image, size and consumer summary.
 
-![Unsaved Compose source editor](docs/screenshots/compose-editor.png)
+![Docling image and usage](docs/screenshots/images.png)
 
-**Inspect** — readable, read-only detail for the selected demo container, including unavailable-metadata notices.
+**Inspect** — readable, read-only details for the existing Elasticsearch container.
 
-![Container detail pane](docs/screenshots/inspect.png)
+![Elasticsearch container detail](docs/screenshots/inspect.png)
 
 </details>
 
