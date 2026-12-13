@@ -30,8 +30,36 @@ foreach ($bad in @('C:\bad;entry', "C:\bad`nentry", "C:\bad`tentry", ('C:\bad' +
 $literal = 'C:\Fixture $() & ''quoted''\bin'
 Assert ((Get-DockdockUserPath '' $literal) -ceq $literal) 'Shell metacharacters must remain literal data'
 $store = @{ Value = 'C:\Other;;'; Writes = 0; Reads = 0 }
-$read = { param($Name, $Target) Assert ($Name -ceq 'Path' -and $Target -ceq 'User') 'Read must target User PATH only'; $store.Reads++; return $store.Value }.GetNewClosure()
-$write = { param($Name, $Value, $Target) Assert ($Name -ceq 'Path' -and $Target -ceq 'User') 'Write must target User PATH only'; $store.Writes++; $store.Value = $Value }.GetNewClosure()
+# GetNewClosure uses a dynamic module; callbacks must not depend on script-local functions.
+$read = { param($Name, $Target) if ($Name -cne 'Path' -or $Target -cne 'User') { throw 'Read must target User PATH only' }; $store.Reads++; return $store.Value }.GetNewClosure()
+$write = { param($Name, $Value, $Target) if ($Name -cne 'Path' -or $Target -cne 'User') { throw 'Write must target User PATH only' }; $store.Writes++; $store.Value = $Value }.GetNewClosure()
+# Re-extract the actual callbacks into a detached module: reproduce the scope
+# boundary seen in Windows PowerShell 5.1 without accessing any real registry.
+$callbackAst = [Management.Automation.Language.Parser]::ParseFile($PSCommandPath, [ref]$tokens, [ref]$errors)
+Assert ($errors.Count -eq 0) 'Callback fixture parse failed'
+$callbackDefinitions = @()
+foreach ($callbackName in @('$read', '$write')) {
+    $assignment = $callbackAst.Find({ param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -ceq $callbackName }.GetNewClosure(), $true)
+    Assert ($null -ne $assignment) 'Callback fixture definition missing'
+    $callbackDefinitions += $assignment.Extent.Text
+}
+$callbackFactory = [scriptblock]::Create('param($store)' + "`n" + ($callbackDefinitions -join "`n") + "`n" + '[pscustomobject]@{ Read = $read; Write = $write }')
+$detachedStore = @{ Value = 'C:\Other'; Reads = 0; Writes = 0 }
+$callbacks = New-Module -ScriptBlock $callbackFactory -ArgumentList $detachedStore -ReturnResult
+Assert ((& $callbacks.Read 'Path' 'User') -ceq 'C:\Other') 'Detached callback must not depend on the script Assert function'
+& $callbacks.Write 'Path' 'C:\Other;C:\Fixture' 'User'
+Assert ($detachedStore.Value -ceq 'C:\Other;C:\Fixture') 'Detached callback must write its injected store'
+foreach ($invalid in @(@{ Name = 'Other'; Scope = 'User' }, @{ Name = 'Path'; Scope = 'Machine' })) {
+    $beforeReads = $detachedStore.Reads
+    $beforeWrites = $detachedStore.Writes
+    $rejected = $false
+    try { & $callbacks.Read $invalid.Name $invalid.Scope | Out-Null } catch { $rejected = $true }
+    Assert $rejected 'Detached read must reject non-User-Path access'
+    $rejected = $false
+    try { & $callbacks.Write $invalid.Name 'forbidden' $invalid.Scope | Out-Null } catch { $rejected = $true }
+    Assert $rejected 'Detached write must reject non-User-Path access'
+    Assert ($detachedStore.Reads -eq $beforeReads -and $detachedStore.Writes -eq $beforeWrites -and $detachedStore.Value -ceq 'C:\Other;C:\Fixture') 'Rejected detached calls must leave the store unchanged'
+}
 $changed = Register-DockdockUserPath $bin -ReadStore $read -WriteStore $write
 Assert ($changed -eq $true -and $store.Value -ceq ('C:\Other;;;' + $bin) -and $store.Writes -eq 1 -and $store.Reads -eq 2) 'Registration must persist transformed value and read back'
 $changed = Register-DockdockUserPath ($bin.ToUpperInvariant() + '\') -ReadStore $read -WriteStore $write

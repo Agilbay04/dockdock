@@ -37,25 +37,32 @@ running the audited offline installer. Checksums are same-origin integrity, not
 independent signatures. Legacy v1.0.0 filenames and newer `v`-prefixed filenames
 are supported.
 
-The defaults are `~/.local/bin/dockdock` and
-`$env:LOCALAPPDATA\dockdock\bin\dockdock.exe`. Existing executables are refused;
-use `--force` / `-Force` only for an intentional upgrade. Pin a release with
-`--version v1.0.2` / `-Version v1.0.2`.
+Default locations: `~/.local/bin/dockdock` (Linux/macOS) and
+`$env:LOCALAPPDATA\dockdock\bin\dockdock.exe` (Windows). Existing executables are
+refused; use `--force` / `-Force` only for an intentional upgrade. Pin a release
+with `--version v1.0.2` / `-Version v1.0.2`.
 
-**Installer changes in development (not yet in published v1.0.2):**
-installation will register the chosen bin directory in your user PATH by default
-and finish with the ASCII whale, the verified installed version, and a concise
-installation/PATH summary. Linux/macOS configure supported Bash, Zsh or Fish
-startup files; Windows updates User PATH, never Machine PATH. Use `--no-path`
-(Unix) or `-NoPath` (Windows) to leave PATH configuration unchanged.
-Completely reopen your terminal host afterward; a child installer cannot update
-its parent shell's environment. Existing aliases or earlier commands can still
-shadow the new executable, so retain the printed full-path verification command.
+### PATH and completion output
 
-**Published v1.0.2 and older helpers retain their previous behavior:** Unix
-prints a manual session-PATH command; Windows requires `-AddToUserPath` to
-persist User PATH. The download commands above use published release assets,
-not unreleased repository files.
+**New installer source, awaiting release:**
+
+- **Linux/macOS:** automatically configure supported Bash, Zsh or Fish startup
+  files for the selected user bin directory. Existing content is preserved;
+  repeated setup is idempotent. `--no-path` skips profile changes.
+- **Windows:** automatically update **User PATH**, never Machine PATH.
+  `-NoPath` or `-AddToUserPath:$false` skips registration.
+- **Completion:** print the canonical ASCII whale, verified installed version,
+  install location, PATH result and next step—once, without executing the
+  installed binary again for decoration.
+
+Reopen the terminal after persistent PATH setup. Completely quit/reopen Windows
+Terminal or VS Code, not just a tab; an installer cannot update its parent shell.
+Use the printed full-path command if an alias or older executable shadows it.
+
+**Release availability:** the download commands above currently fetch published
+v1.0.2 helpers, not the newer repository source. Those Unix helpers still need
+manual PATH setup; those Windows helpers require `-AddToUserPath`. New opt-out
+flags and the new completion banner are not retrofitted into old release assets.
 
 [Quick-install options, full-path verification and PATH setup](INSTALL.md#quick-online-installation)
 · [Manual installation, no Python](INSTALL.md#manual-installation-no-python)

@@ -2,7 +2,7 @@
 
 ## Quick online installation
 
-### Unreleased installer source: automatic PATH and completion banner
+### New installer source (not yet released)
 
 The repository installer changes below are **not yet part of published v1.0.2**.
 The release-download commands in this guide still fetch the pinned release's
@@ -14,14 +14,18 @@ can request an older helper's existing `-AddToUserPath` capability automatically
 When using the new reviewed installer source:
 
 - **Linux/macOS:** the selected user bin directory is registered automatically
-  for supported Bash, Zsh and Fish startup. Bash login-file precedence and Zsh
-  `ZDOTDIR` are respected; existing content is retained and repeated setup is
+  for supported Bash, Zsh and Fish startup. Bash uses `.bashrc` plus the first
+  existing `.bash_profile`, `.bash_login` or `.profile` (creating `.bash_profile`
+  only when none exists). Zsh uses `.zshrc` and `.zprofile` under `ZDOTDIR` or
+  HOME; Fish uses `fish/conf.d/dockdock-path.fish` under `XDG_CONFIG_HOME` or
+  `~/.config`. Existing content is retained and repeated setup is
   idempotent. Unknown shells, unsafe paths or unsafe startup files require the
   printed manual fallback rather than guessing or following redirected files.
 - **Windows:** User PATH is updated automatically, preserving unrelated entries;
   Machine PATH is never edited. `-AddToUserPath` remains compatible.
 - **Opt out:** use `--no-path` on Unix or `-NoPath` on Windows. These new options
   belong to the new installer source, not older published offline helpers.
+  Windows also accepts `-AddToUserPath:$false`; `-NoPath` wins if both are supplied.
 - **Completion:** the canonical ASCII whale and the version already verified
   before binary promotion are shown, followed by install location, PATH result
   and next step. Branding never re-executes the promoted target.
@@ -33,6 +37,8 @@ When using the new reviewed installer source:
 
 The manual OS walkthroughs below remain valid for published v1.0.2. They are also
 fallbacks when automatic registration is opted out or unavailable.
+
+### Published release downloads
 
 Download the standalone bootstrap from the latest stable release, or use
 [manual installation](#manual-installation-no-python) for v1.0.2.
@@ -66,11 +72,11 @@ The default target is `~/.local/bin/dockdock`. Verify without PATH:
 "$HOME/.local/bin/dockdock" --version
 ```
 
-The installer prints the exact command for your selected bin directory. Run it
-in the **parent terminal** yourself; for the default directory:
+**Published v1.0.2 helpers:** the Unix installer prints a manual PATH command.
+Run it in the **parent terminal** for immediate activation; for the default directory:
 
 ```sh
-export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.local/bin${PATH:+:$PATH}"
 ```
 
 This is one extra per-session step, not a persistent edit. The child Python
@@ -78,7 +84,9 @@ process cannot update your shell. For persistent setup, use the existing
 [Linux shell instructions](#4-make-path-persistent-for-your-usual-shell) or
 [macOS shell instructions](#4-keep-path-after-closing-terminal), which preserve
 Bash login-file precedence and honor Zsh `ZDOTDIR`. In Fish, instead use
-`fish_add_path "$HOME/.local/bin"` in Fish. Startup files are never silently edited.
+`fish_add_path "$HOME/.local/bin"` in Fish. Published v1.0.2 Unix helpers do not
+edit startup files. The new installer source described above automates persistent
+setup instead; open a fresh terminal, or use the session command for the current one.
 
 ### Windows — normal PowerShell 5.1+
 
@@ -104,7 +112,8 @@ Default full-path verification (quoted paths require `&`):
 & "$env:LOCALAPPDATA\dockdock\bin\dockdock.exe" --version
 ```
 
-By default PATH is unchanged. For this PowerShell process only:
+**Published v1.0.2 helper:** PATH is unchanged without `-AddToUserPath`.
+For this PowerShell process only:
 
 ```powershell
 $env:Path = "$env:LOCALAPPDATA\dockdock\bin;" + $env:Path
@@ -116,6 +125,9 @@ preserves existing entries, avoids duplicates and reads back the result. It
 never edits Machine PATH or the parent process's PATH. **Completely restart
 Windows Terminal/PowerShell or VS Code**, not merely a new tab, then run
 `Get-Command dockdock -All` and `dockdock --version`.
+The new installer source enables User PATH registration by default; opt out with
+`-NoPath` or `-AddToUserPath:$false`. Do not pass the new `-NoPath` switch to an
+older published offline helper that does not support it.
 If execution policy blocks scripts, follow your organization policy or the
 manual fallback; do not bypass policy, SmartScreen, or other security controls.
 
@@ -139,13 +151,15 @@ manual fallback; do not bypass policy, SmartScreen, or other security controls.
 Checksums come from the same release account: they detect corruption, not
 independent publisher authenticity. Review and trust the downloaded bootstrap
 itself before running it. Assets are unsigned/not notarized; respect OS policy.
-The optional post-success welcome is fixed trusted text, including for legacy
-binaries without `--about`. It never reopens a promoted target for execution;
-presentation failure cannot turn verified installation into failure. Strict
-staged `--version` validation remains unchanged.
+Completion output comes from the selected release's verified offline helper.
+New helpers show the canonical ASCII whale, verified version, installation
+location, PATH result and next step; older helpers retain their original output.
+Branding uses trusted static text and the staged version probe, never another
+execution of the promoted binary. Strict staged `--version` validation remains unchanged.
 
-Nothing installs Docker, starts its daemon, changes Docker data/configuration,
-or touches shell startup files. An existing executable is refused without the
+Nothing installs Docker, starts its daemon or changes Docker data/configuration.
+New helpers modify only the supported per-user PATH configuration unless opted
+out; they do not edit global shell files or Machine PATH. An existing executable is refused without the
 explicit force switch; symlink/junction/non-file targets remain refused even
 with force. If full-path `--version` works but the short command does not, fix
 [PATH lookup](#if-a-command-does-not-work), not the installation. Once installed,
@@ -406,7 +420,7 @@ optional installer's full archive/destination checks or atomic upgrade guards.
 ### 3. Enable PATH in this terminal
 
 ```sh
-export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.local/bin${PATH:+:$PATH}"
 command -v dockdock
 dockdock --version
 ```
@@ -421,14 +435,14 @@ matching your usual shell (check the configured shell with `printf '%s\n' "$SHEL
 **Bash** — add once to `~/.bashrc`:
 
 ```sh
-line='export PATH="$HOME/.local/bin:$PATH"'
+line='export PATH="$HOME/.local/bin${PATH:+:$PATH}"'
 grep -Fqx "$line" "$HOME/.bashrc" 2>/dev/null || printf '\n%s\n' "$line" >> "$HOME/.bashrc"
 ```
 
 **Zsh** — add once to `${ZDOTDIR:-$HOME}/.zshrc`:
 
 ```sh
-line='export PATH="$HOME/.local/bin:$PATH"'
+line='export PATH="$HOME/.local/bin${PATH:+:$PATH}"'
 rc_file="${ZDOTDIR:-$HOME}/.zshrc"
 grep -Fqx "$line" "$rc_file" 2>/dev/null || printf '\n%s\n' "$line" >> "$rc_file"
 ```
@@ -522,7 +536,7 @@ full archive/destination checks and atomic upgrade guards.
 ### 3. Enable PATH in this terminal
 
 ```sh
-export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.local/bin${PATH:+:$PATH}"
 command -v dockdock
 dockdock --version
 ```
@@ -533,7 +547,7 @@ The usual macOS shell is **Zsh**. This block **explicitly edits your own `.zshrc
 (or the file under a configured `ZDOTDIR`), and avoids adding the same line twice:
 
 ```sh
-line='export PATH="$HOME/.local/bin:$PATH"'
+line='export PATH="$HOME/.local/bin${PATH:+:$PATH}"'
 rc_file="${ZDOTDIR:-$HOME}/.zshrc"
 grep -Fqx "$line" "$rc_file" 2>/dev/null || printf '\n%s\n' "$line" >> "$rc_file"
 ```
@@ -545,7 +559,7 @@ in that order, or creates `.bash_profile` only when none exists, preserving the
 startup file your login setup already uses:
 
 ```sh
-line='export PATH="$HOME/.local/bin:$PATH"'
+line='export PATH="$HOME/.local/bin${PATH:+:$PATH}"'
 profile="$HOME/.bash_profile"
 for file in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
     if [ -f "$file" ]; then profile="$file"; break; fi
