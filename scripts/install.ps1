@@ -5,10 +5,79 @@ param(
     [string]$BinDir = (Join-Path $env:LOCALAPPDATA 'dockdock\bin'),
     [string]$Sha256,
     [switch]$Force,
-    [switch]$AddToUserPath
+    [switch]$AddToUserPath = $true,
+    [switch]$NoPath
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+function Get-DockdockUserPath([AllowNull()][string]$OldPath, [string]$Directory) {
+    if (-not $Directory -or $Directory.Contains(';') -or @($Directory.ToCharArray() | Where-Object { [char]::IsControl($_) }).Count -gt 0) {
+        throw 'BinDir cannot be represented safely in User PATH (semicolon/control character).'
+    }
+    $key = $Directory.TrimEnd([char[]]@('\', '/'))
+    foreach ($entry in ($OldPath -split ';')) {
+        if ([string]::Equals($entry.TrimEnd([char[]]@('\', '/')), $key, [StringComparison]::OrdinalIgnoreCase)) { return $OldPath }
+    }
+    if ([string]::IsNullOrEmpty($OldPath)) { return $Directory }
+    # Append a new field; even trailing empty fields in the old PATH stay intact.
+    return $OldPath + ';' + $Directory
+}
+
+function Register-DockdockUserPath {
+    param([string]$Directory,
+          [scriptblock]$ReadStore = { param($Name, $Target) [Environment]::GetEnvironmentVariable($Name, $Target) },
+          [scriptblock]$WriteStore = { param($Name, $Value, $Target) [Environment]::SetEnvironmentVariable($Name, $Value, $Target) })
+    $oldPath = & $ReadStore 'Path' 'User'
+    $newPath = Get-DockdockUserPath $oldPath $Directory
+    if ($newPath -ceq $oldPath) { return $false }
+    & $WriteStore 'Path' $newPath 'User' | Out-Null
+    if ((& $ReadStore 'Path' 'User') -cne $newPath) { throw 'User PATH read-back failed.' }
+    return $true
+}
+
+function Complete-DockdockInstall {
+    param([string]$Directory, [string]$Target, [string]$VerifiedVersion,
+          [switch]$AddToUserPath = $true, [switch]$NoPath,
+          [scriptblock]$ReadStore = { param($Name, $Scope) [Environment]::GetEnvironmentVariable($Name, $Scope) },
+          [scriptblock]$WriteStore = { param($Name, $Value, $Scope) [Environment]::SetEnvironmentVariable($Name, $Value, $Scope) })
+    if ($AddToUserPath -and -not $NoPath) {
+        try { $changed = Register-DockdockUserPath $Directory -ReadStore $ReadStore -WriteStore $WriteStore }
+        catch { throw "Binary installed at '$Target', but User PATH registration failed: $($_.Exception.Message) The binary was not rolled back. Verify by full path; inspect User PATH before retrying. Completely restart the terminal host after repairing PATH." }
+        $pathStatus = 'User PATH already contains the install directory.'
+        if ($changed) { $pathStatus = 'User PATH updated.' }
+    } else { $pathStatus = 'PATH unchanged (opt-out).' }
+    # Canonical buildinfo.Logo; trusted text, never execute the promoted target.
+    Write-Output (@(
+        '##                    ##                            ',
+        '##########    ##########                            ',
+        '  ##++++==####@@@@@@##                              ',
+        '    ##++++========##                                ',
+        '      ############                                  ',
+        '          ####                                      ',
+        '          ##########################################',
+        '          ##++======@@@@@@@@@@@@@@@@@@@@@@@@@@@@==##',
+        '          ##++++======@@@@@@@@@@@@@@####@@@@======##',
+        '          ####++++======@@@@@@@@@@@@####==========##',
+        '            ##++++========@@@@@@========############',
+        '            ##++++++================####........####',
+        '            ####++++++============##............##  ',
+        '              ####++++++++======##............####  ',
+        '                ################............####    ',
+        '                  ####....................####      ',
+        '                    ####................####        ',
+        '                        ################            '
+    ) -join "`n")
+    Write-Output ''
+    Write-Output $VerifiedVersion
+    Write-Output "Installed: $Target"
+    Write-Output $pathStatus
+    if ($AddToUserPath -and -not $NoPath) {
+        Write-Output 'A script cannot update its parent shell. Completely restart Windows Terminal/VS Code (not just a tab), then run dockdock --version.'
+    }
+    Write-Output ('Verify by full path: & ' + "'" + $Target.Replace("'", "''") + "' --version")
+    Write-Output 'Docker was not installed/started. No Docker data or configuration was modified.'
+}
+
 if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw 'This installer requires Windows.' }
 # Include hidden files/directories in metadata checks (for example AppData).
 # Force on metadata reads does not bypass permissions or reparse-point guards.
@@ -18,6 +87,8 @@ if ($Sha256) {
     if ($Sha256 -cnotmatch '^[A-Fa-f0-9]{64}$') { throw 'Sha256 must be exactly 64 hex characters.' }
 }
 $BinDir = [IO.Path]::GetFullPath($BinDir)
+# Validate before any destination writes, including when persistence is opted out.
+$null = Get-DockdockUserPath '' $BinDir
 $component = $BinDir
 while ($component) {
     if (Test-Path -LiteralPath $component) {
@@ -94,24 +165,9 @@ try {
         # plain $null to an empty string for string arguments (an invalid path).
         [IO.File]::Replace($stage, $target, [System.Management.Automation.Language.NullString]::Value)
     } else { [IO.File]::Move($stage, $target) }
-    Write-Output "Installed $versionOutput`: $target"
 } finally {
     if ($null -ne $archive) { $archive.Dispose() }
     if ($null -ne $artifact) { $artifact.Dispose() }
     if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Force }
 }
-if ($AddToUserPath) {
-    $oldPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-    $parts = @($oldPath -split ';' | Where-Object { $_ })
-    if ($parts -notcontains $BinDir) {
-        $newPath = (@($parts) + @($BinDir)) -join ';'
-        [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
-        if ([Environment]::GetEnvironmentVariable('Path', 'User') -cne $newPath) { throw 'User PATH read-back failed.' }
-    }
-    Write-Output 'User PATH updated by explicit request. Open a new terminal, then run dockdock --version.'
-} else {
-    Write-Output 'PATH was not edited. For this PowerShell session only:'
-    Write-Output ('$env:Path = ' + "'" + $BinDir.Replace("'", "''") + ";' + " + '$env:Path')
-    Write-Output 'Alternatively rerun with -Force -AddToUserPath to opt into persistent user PATH.'
-}
-Write-Output 'Docker was not installed/started. No Docker data or configuration was modified.'
+Complete-DockdockInstall -Directory $BinDir -Target $target -VerifiedVersion $versionOutput -AddToUserPath:$AddToUserPath -NoPath:$NoPath

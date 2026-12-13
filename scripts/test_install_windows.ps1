@@ -14,7 +14,7 @@ $sessionPath = $env:Path
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 $junctions = [Collections.Generic.List[string]]::new()
 function Invoke-Installer([string]$Source, [bool]$Replace = $false, [string]$Digest = '') {
-    & $installer -Source $Source -BinDir $bin -Force:$Replace -Sha256 $Digest
+    & $installer -AddToUserPath:$false -Source $Source -BinDir $bin -Force:$Replace -Sha256 $Digest
 }
 function Assert-Rejected([scriptblock]$Action, [string]$Message = '') {
     $rejected = $false
@@ -81,13 +81,13 @@ try {
     [IO.Directory]::CreateDirectory($outside) | Out-Null
     $linkedParent = Join-Path $root 'linked-parent'
     New-TestJunction $linkedParent $outside
-    Assert-Rejected { & $installer -Source $trusted -BinDir (Join-Path $linkedParent 'nested\bin') -Force } 'BinDir must not contain links/junctions'
+    Assert-Rejected { & $installer -AddToUserPath:$false -Source $trusted -BinDir (Join-Path $linkedParent 'nested\bin') -Force } 'BinDir must not contain links/junctions'
     if (Test-Path -LiteralPath (Join-Path $outside 'nested')) { throw 'Junction ancestor rejection wrote into destination.' }
     $targetBin = Join-Path $root 'junction-target-bin'
     [IO.Directory]::CreateDirectory($targetBin) | Out-Null
     New-TestJunction (Join-Path $targetBin 'dockdock.exe') $outside
-    Assert-Rejected { & $installer -Source $trusted -BinDir $targetBin -Force } 'Refusing non-file/link target'
-    Assert-Rejected { & $installer -Source $linkedParent -BinDir $targetBin -Force } 'Source must be a regular local file'
+    Assert-Rejected { & $installer -AddToUserPath:$false -Source $trusted -BinDir $targetBin -Force } 'Refusing non-file/link target'
+    Assert-Rejected { & $installer -AddToUserPath:$false -Source $linkedParent -BinDir $targetBin -Force } 'Source must be a regular local file'
     if (@(Get-ChildItem -LiteralPath $outside -Force).Count -ne 0) { throw 'Reparse rejection changed junction destination.' }
     if ([Environment]::GetEnvironmentVariable('Path', 'User') -cne $userPath) { throw 'Persistent user PATH changed.' }
     if (@(Get-ChildItem -LiteralPath $bin -Filter '.dockdock-*' -Force).Count -ne 0) { throw 'Staging files leaked.' }

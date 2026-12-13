@@ -150,12 +150,12 @@ class InstallerTests(unittest.TestCase):
                             release.archive(binary, artifact)
                         source = artifact if archived else binary
                         before = target.read_bytes() if target.exists() else None
-                        command = [sys.executable, str(scripts / "install.py"), "--source", str(source),
+                        command = [sys.executable, str(scripts / "install.py"), "--no-path", "--source", str(source),
                                    "--bin-dir", str(bindir), "--sha256", hashlib.sha256(source.read_bytes()).hexdigest(), "--force"]
                         result = subprocess.run(command, capture_output=True, text=True, timeout=5)
                         if valid:
                             self.assertEqual(result.returncode, 0, result.stderr)
-                            self.assertIn("Installed dockdock v" + text.removeprefix("dockdock ").removeprefix("v") + ":", result.stdout)
+                            self.assertIn("dockdock v" + text.removeprefix("dockdock ").removeprefix("v"), result.stdout)
                             self.assertEqual(target.read_bytes(), binary.read_bytes())
                         else:
                             self.assertNotEqual(result.returncode, 0)
@@ -278,7 +278,7 @@ class InstallerTests(unittest.TestCase):
             for source in (fifo, link, root, oversized):
                 with self.subTest(source=source.name):
                     result = subprocess.run([
-                        "sh", str(scripts / "install.sh"), "--source", str(source),
+                        "sh", str(scripts / "install.sh"), "--no-path", "--source", str(source),
                         "--bin-dir", str(root / "bin"),
                     ], capture_output=True, text=True, timeout=5)
                     self.assertNotEqual(result.returncode, 0)
@@ -292,7 +292,7 @@ class InstallerTests(unittest.TestCase):
             bindir.mkdir()
             bindir.chmod(0o775)
             result = subprocess.run([
-                "sh", str(scripts / "install.sh"),
+                "sh", str(scripts / "install.sh"), "--no-path",
                 "--source", str(scripts.parent / "bin/dockdock"),
                 "--bin-dir", str(bindir),
             ], capture_output=True, text=True)
@@ -311,14 +311,14 @@ class InstallerTests(unittest.TestCase):
             root = Path(temp)
             artifact = root / "release.tar.gz"
             mod.archive(scripts.parent / "bin/dockdock", artifact)
-            command = ["sh", str(scripts / "install.sh"), "--source", str(artifact), "--bin-dir", str(root / "bin")]
+            command = ["sh", str(scripts / "install.sh"), "--no-path", "--source", str(artifact), "--bin-dir", str(root / "bin")]
             result = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             target = root / "bin/dockdock"
             original = target.read_bytes()
             broken = root / "broken"
             broken.write_bytes(b"not an executable")
-            failure = subprocess.run(["sh", str(scripts / "install.sh"), "--source", str(broken), "--bin-dir", str(target.parent), "--force"], capture_output=True)
+            failure = subprocess.run(["sh", str(scripts / "install.sh"), "--no-path", "--source", str(broken), "--bin-dir", str(target.parent), "--force"], capture_output=True)
             self.assertNotEqual(failure.returncode, 0)
             self.assertEqual(target.read_bytes(), original)
             check = subprocess.run([str(target), "--check"], env=dict(os.environ, PATH=str(target.parent)), capture_output=True, text=True)
@@ -337,7 +337,7 @@ class InstallerTests(unittest.TestCase):
         binary = scripts.parent / "bin/dockdock"
         with tempfile.TemporaryDirectory(prefix="dockdock-installer-") as temp:
             bindir = Path(temp) / "bin"
-            command = ["sh", str(scripts / "install.sh"), "--source", str(binary), "--bin-dir", str(bindir)]
+            command = ["sh", str(scripts / "install.sh"), "--no-path", "--source", str(binary), "--bin-dir", str(bindir)]
             result = subprocess.run(command + ["--sha256", "0" * 64], capture_output=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertFalse((bindir / "dockdock").exists())

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Automatically register the installer-selected directory in user PATH by default: supported Bash/Zsh/Fish startup files on Linux/macOS and User PATH on Windows.
+- Add `--no-path` / `-NoPath` opt-outs, retain explicit upgrade intent and existing Windows `-AddToUserPath` compatibility, and preserve unrelated PATH/profile content.
+- Show the canonical ASCII whale, verified installed version and concise installation/PATH/next-step summary without re-executing the promoted target.
+
+### Compatibility
+
+Automatic PATH registration is a new installer default; current terminals may still require reopening. Published v1.0.2 assets are unchanged and keep their older manual/opt-in behavior. Native Windows/macOS verification for this unreleased change is separate from portable/local tests.
+
 ## 1.0.2 — 2026-12-11
 
 ### Fixed

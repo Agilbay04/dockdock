@@ -15,7 +15,10 @@ amd64 or arm64; otherwise detect OS architecture, not process bitness.
 .PARAMETER Force
 Explicitly replace an existing regular executable via the offline installer.
 .PARAMETER AddToUserPath
-Opt into persistent User PATH only. Completely restart the terminal host.
+Persistent User PATH is enabled by default. -AddToUserPath:$false opts out.
+Completely restart the terminal host after registration.
+.PARAMETER NoPath
+Do not register User PATH. Overrides AddToUserPath, including explicit true.
 .EXAMPLE
 .\install-online.ps1 -Version v1.0.0
 .EXAMPLE
@@ -27,7 +30,8 @@ param(
     [string]$BinDir = (Join-Path $env:LOCALAPPDATA 'dockdock\bin'),
     [string]$Architecture,
     [switch]$Force,
-    [switch]$AddToUserPath
+    [switch]$AddToUserPath = $true,
+    [switch]$NoPath
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -160,12 +164,20 @@ function Get-OnlineReleaseMetadata($metadata, [string]$Version) {
     return [pscustomobject]@{ Tag = $tag; Assets = $assets }
 }
 
+function Assert-OnlineBinDir([string]$Directory) {
+    # Pinned legacy offline helpers may not reject PATH separators themselves.
+    if (-not $Directory -or $Directory.Contains(';') -or @($Directory.ToCharArray() | Where-Object { [char]::IsControl($_) }).Count -gt 0) {
+        throw 'BinDir cannot be represented safely in User PATH (semicolon/control character).'
+    }
+}
+
 function Invoke-OnlineInstall {
     [CmdletBinding()]
     param([string]$Version, [string]$BinDir, [string]$Architecture,
-          [switch]$Force, [switch]$AddToUserPath,
+          [switch]$Force, [switch]$AddToUserPath = $true, [switch]$NoPath,
           [scriptblock]$Fetch = { param($Url,$Limit) Receive-OnlineBytes $Url $Limit })
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw 'Windows required.' }
+    Assert-OnlineBinDir $BinDir
     $semver = '\Av(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z'
     if ($Version -and $Version -cnotmatch $semver) { throw 'Version must be exactly vX.Y.Z.' }
     $arch = Get-OnlineArchitecture $Architecture
@@ -217,17 +229,14 @@ function Invoke-OnlineInstall {
         [IO.File]::WriteAllBytes($helper, (Read-Verified 'install.ps1' $small))
         $archive = Join-Path $workspace $name
         [IO.File]::WriteAllBytes($archive, (Read-Verified $name $artifactLimit))
-        & $helper -Source $archive -BinDir $BinDir -Sha256 $sums[$name] -Force:$Force -AddToUserPath:$AddToUserPath
+        & $helper -Source $archive -BinDir $BinDir -Sha256 $sums[$name] -Force:$Force -AddToUserPath:($AddToUserPath -and -not $NoPath)
         $global:LASTEXITCODE = 0
-        $target = Join-Path ([IO.Path]::GetFullPath($BinDir)) 'dockdock.exe'
-        Show-OnlineWelcome $target
-        Write-Output ('Verify by full path: & ' + "'" + $target.Replace("'","''") + "' --version")
-        Write-Output 'A script cannot update its parent shell. After opting into User PATH, completely restart Windows Terminal/VS Code (not just a tab).'
+        # The verified helper owns success/branding/PATH output, including partial failures.
     } finally { Remove-Item -LiteralPath $workspace -Recurse -Force }
 }
 
 # Dot-sourcing loads functions for deterministic tests only; no transport or install.
 if ($MyInvocation.InvocationName -ne '.') {
-    try { Invoke-OnlineInstall -Version $Version -BinDir $BinDir -Architecture $Architecture -Force:$Force -AddToUserPath:$AddToUserPath }
-    catch { throw 'Online installation failed: inspect version/CPU, network, checksums and OS execution policy. No security-policy changes were made.' }
+    try { Invoke-OnlineInstall -Version $Version -BinDir $BinDir -Architecture $Architecture -Force:$Force -AddToUserPath:$AddToUserPath -NoPath:$NoPath }
+    catch { throw "Online installation failed: $($_.Exception.Message) The binary may already be installed if the helper failed during PATH registration. No automatic rollback was attempted; inspect the full-path binary and User PATH before retrying. No security-policy changes were made." }
 }

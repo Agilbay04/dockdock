@@ -2,6 +2,38 @@
 
 ## Quick online installation
 
+### Unreleased installer source: automatic PATH and completion banner
+
+The repository installer changes below are **not yet part of published v1.0.2**.
+The release-download commands in this guide still fetch the pinned release's
+helpers; completion presentation still comes from the selected release's helper.
+A newer online bootstrap does not retrofit older helpers with the ASCII banner.
+Older Unix helpers still require manual PATH setup. The new Windows bootstrap
+can request an older helper's existing `-AddToUserPath` capability automatically.
+
+When using the new reviewed installer source:
+
+- **Linux/macOS:** the selected user bin directory is registered automatically
+  for supported Bash, Zsh and Fish startup. Bash login-file precedence and Zsh
+  `ZDOTDIR` are respected; existing content is retained and repeated setup is
+  idempotent. Unknown shells, unsafe paths or unsafe startup files require the
+  printed manual fallback rather than guessing or following redirected files.
+- **Windows:** User PATH is updated automatically, preserving unrelated entries;
+  Machine PATH is never edited. `-AddToUserPath` remains compatible.
+- **Opt out:** use `--no-path` on Unix or `-NoPath` on Windows. These new options
+  belong to the new installer source, not older published offline helpers.
+- **Completion:** the canonical ASCII whale and the version already verified
+  before binary promotion are shown, followed by install location, PATH result
+  and next step. Branding never re-executes the promoted target.
+- **Activation:** reopen the terminal. Fully quit/reopen Windows Terminal or
+  VS Code, not just a new tab. No child installer can update its parent shell.
+- **Partial failure:** if binary installation succeeds but PATH setup is refused
+  or fails, use the displayed full-path executable; do not assume a rollback or
+  repeat an overwrite blindly. Inspect the message before retrying.
+
+The manual OS walkthroughs below remain valid for published v1.0.2. They are also
+fallbacks when automatic registration is opted out or unavailable.
+
 Download the standalone bootstrap from the latest stable release, or use
 [manual installation](#manual-installation-no-python) for v1.0.2.
 

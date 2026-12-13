@@ -80,6 +80,9 @@ jobs:
             [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$parseErrors) | Out-Null
             if ($parseErrors.Count -gt 0) { throw ($parseErrors | Out-String) }
           }
+      - name: User PATH defaults, opt-out and branding (injected store only)
+        shell: powershell
+        run: .\scripts\test_user_path_windows.ps1
       - name: Reject malformed release metadata types
         shell: powershell
         run: .\scripts\test_online_metadata.ps1

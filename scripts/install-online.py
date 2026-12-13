@@ -2,9 +2,10 @@
 """Per-user online installer for Linux/macOS. Python 3.9+ (stdlib only).
 
 Download this file, review it, then run it. No sudo, shell pipe, Docker or
-startup-file edits. Release checksums are same-origin integrity, not signatures.
+global startup-file edits. User PATH registration is enabled by default. Release checksums are same-origin integrity, not signatures.
 """
 import argparse
+import ast
 import hashlib
 import json
 from pathlib import Path
@@ -77,7 +78,7 @@ def download(url, limit):
 
 
 def bootstrap(version=None, bin_dir=None, force=False, system=None,
-              architecture=None, fetch=download):
+              architecture=None, fetch=download, no_path=False):
     system = system or sys.platform
     architecture = architecture or {'x86_64': 'amd64', 'aarch64': 'arm64',
                                     'arm64': 'arm64'}.get(platform.machine().lower())
@@ -137,8 +138,21 @@ def bootstrap(version=None, bin_dir=None, force=False, system=None,
                 str(work), str(work / 'install.py')] + argv[3:]
         if force:
             argv.append('--force')
+        # Inspect only checksum-verified Python syntax; do not execute a helper
+        # to discover flags or pass new options to pinned pre-PATH releases.
+        tree = ast.parse((work / 'install.py').read_bytes())
+        supports_path = any(isinstance(node, ast.Call)
+                            and isinstance(node.func, ast.Attribute)
+                            and node.func.attr == 'add_argument'
+                            and any(isinstance(arg, ast.Constant) and arg.value == '--no-path'
+                                    for arg in node.args)
+                            for node in ast.walk(tree))
+        if no_path and supports_path:
+            argv.append('--no-path')
         subprocess.run(argv, check=True, timeout=60)
-        welcome(target)
+        if not supports_path:
+            print('PATH: not registered (legacy release helper); configure it manually.')
+            print('Next: use ' + shlex.quote(str(target)) + ' --version; new releases support automatic PATH.')
         return target
 
 
@@ -159,14 +173,15 @@ def main():
     parser.add_argument('--bin-dir', type=Path, default=Path.home() / '.local/bin')
     parser.add_argument('--architecture', choices=('amd64', 'arm64'), help='override CPU detection')
     parser.add_argument('--force', action='store_true', help='explicitly replace an existing regular executable')
+    parser.add_argument('--no-path', action='store_true', help='do not edit user shell startup files')
     args = parser.parse_args()
     try:
-        target = bootstrap(args.version, args.bin_dir, args.force, architecture=args.architecture)
+        bootstrap(args.version, args.bin_dir, args.force, architecture=args.architecture, no_path=args.no_path)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        parser.exit(1, 'Installer helper failed; binary may already be installed. See helper output; no rollback was attempted.\n')
     except Exception:
-        parser.exit(1, 'Not installed: release download/verification/install failed; no policy bypass.\n')
-    print('Verify by full path: ' + shlex.quote(str(target)) + ' --version')
-    print('For this Bash/Zsh session: export PATH=' + shlex.quote(str(target.parent)) + ':"$PATH"')
-    print('Run that command yourself; a child installer cannot update its parent shell. No startup files edited.')
+        parser.exit(1, 'Not installed: release download/verification failed; no policy bypass.\n')
+
 
 
 if __name__ == '__main__':

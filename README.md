@@ -40,10 +40,22 @@ are supported.
 The defaults are `~/.local/bin/dockdock` and
 `$env:LOCALAPPDATA\dockdock\bin\dockdock.exe`. Existing executables are refused;
 use `--force` / `-Force` only for an intentional upgrade. Pin a release with
-`--version v1.0.2` / `-Version v1.0.2`. Unix prints a separate session-PATH
-command; it never edits startup files. Windows changes User PATH **only** with
-`-AddToUserPath`; completely restart Windows Terminal/VS Code afterward.
-A child installer cannot update its parent shell's environment.
+`--version v1.0.2` / `-Version v1.0.2`.
+
+**Installer changes in development (not yet in published v1.0.2):**
+installation will register the chosen bin directory in your user PATH by default
+and finish with the ASCII whale, the verified installed version, and a concise
+installation/PATH summary. Linux/macOS configure supported Bash, Zsh or Fish
+startup files; Windows updates User PATH, never Machine PATH. Use `--no-path`
+(Unix) or `-NoPath` (Windows) to leave PATH configuration unchanged.
+Completely reopen your terminal host afterward; a child installer cannot update
+its parent shell's environment. Existing aliases or earlier commands can still
+shadow the new executable, so retain the printed full-path verification command.
+
+**Published v1.0.2 and older helpers retain their previous behavior:** Unix
+prints a manual session-PATH command; Windows requires `-AddToUserPath` to
+persist User PATH. The download commands above use published release assets,
+not unreleased repository files.
 
 [Quick-install options, full-path verification and PATH setup](INSTALL.md#quick-online-installation)
 · [Manual installation, no Python](INSTALL.md#manual-installation-no-python)
