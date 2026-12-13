@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — 2026-12-13
 
 ### Added
 
@@ -10,7 +10,7 @@
 
 ### Compatibility
 
-Automatic PATH registration is a new installer default; current terminals may still require reopening. Published v1.0.2 assets are unchanged and keep their older manual/opt-in behavior. Native Windows/macOS verification for this unreleased change is separate from portable/local tests.
+Automatic PATH registration is a new installer default; current terminals may still require reopening. Published v1.0.2 assets are unchanged and keep their older manual/opt-in behavior. Hosted native installer/unit checks remain distinct from actual Windows registry/ACL and native Docker/TUI coverage.
 
 ## 1.0.2 — 2026-12-11
 

@@ -2,16 +2,15 @@
 
 ## Quick online installation
 
-### New installer source (not yet released)
+### Automatic PATH and completion in v1.1.0
 
-The repository installer changes below are **not yet part of published v1.0.2**.
-The release-download commands in this guide still fetch the pinned release's
-helpers; completion presentation still comes from the selected release's helper.
-A newer online bootstrap does not retrofit older helpers with the ASCII banner.
-Older Unix helpers still require manual PATH setup. The new Windows bootstrap
-can request an older helper's existing `-AddToUserPath` capability automatically.
+The v1.1.0 installers register user PATH by default and print the canonical ASCII
+whale plus verified installed version. Each online bootstrap still uses the
+checksum-verified offline helper from the selected release. Pinning v1.0.x keeps
+that older helper's completion output; older Unix helpers require manual PATH,
+while the Windows bootstrap can request their existing `-AddToUserPath` support.
 
-When using the new reviewed installer source:
+Default behavior for v1.1.0 online and offline helpers:
 
 - **Linux/macOS:** the selected user bin directory is registered automatically
   for supported Bash, Zsh and Fish startup. Bash uses `.bashrc` plus the first
@@ -24,7 +23,7 @@ When using the new reviewed installer source:
 - **Windows:** User PATH is updated automatically, preserving unrelated entries;
   Machine PATH is never edited. `-AddToUserPath` remains compatible.
 - **Opt out:** use `--no-path` on Unix or `-NoPath` on Windows. These new options
-  belong to the new installer source, not older published offline helpers.
+  are supported by v1.1.0 helpers, not older published offline helpers.
   Windows also accepts `-AddToUserPath:$false`; `-NoPath` wins if both are supplied.
 - **Completion:** the canonical ASCII whale and the version already verified
   before binary promotion are shown, followed by install location, PATH result
@@ -35,13 +34,13 @@ When using the new reviewed installer source:
   or fails, use the displayed full-path executable; do not assume a rollback or
   repeat an overwrite blindly. Inspect the message before retrying.
 
-The manual OS walkthroughs below remain valid for published v1.0.2. They are also
-fallbacks when automatic registration is opted out or unavailable.
+The manual OS walkthroughs below target v1.1.0 and remain useful when automatic
+registration is opted out or unavailable.
 
 ### Published release downloads
 
 Download the standalone bootstrap from the latest stable release, or use
-[manual installation](#manual-installation-no-python) for v1.0.2.
+[manual installation](#manual-installation-no-python) for v1.1.0.
 
 Use a normal terminal, not Administrator/root. Download to a file, optionally
 review it in an editor, then run it. **Do not pipe downloads into a shell.**
@@ -60,7 +59,7 @@ python3 ./install-online.py
 
 Optional review between commands: open `install-online.py` in your editor.
 `python3 ./install-online.py --help` lists options. To deliberately pin or
-upgrade, run `python3 ./install-online.py --version v1.0.2` and add `--force`
+upgrade, run `python3 ./install-online.py --version v1.1.0` and add `--force`
 **only** when replacing an inspected existing executable. `--bin-dir` selects a
 private user-owned bin directory; `--architecture amd64` / `arm64` overrides CPU
 detection. On Apple Silicon use a native terminal rather than Rosetta unless
@@ -72,21 +71,21 @@ The default target is `~/.local/bin/dockdock`. Verify without PATH:
 "$HOME/.local/bin/dockdock" --version
 ```
 
-**Published v1.0.2 helpers:** the Unix installer prints a manual PATH command.
-Run it in the **parent terminal** for immediate activation; for the default directory:
+PATH is registered persistently by default. Open a new terminal, or use this
+manual session-only fallback in the current Bash/Zsh terminal:
 
 ```sh
 export PATH="$HOME/.local/bin${PATH:+:$PATH}"
 ```
 
-This is one extra per-session step, not a persistent edit. The child Python
-process cannot update your shell. For persistent setup, use the existing
+This session fallback does not edit startup files. The installer has already
+configured persistent startup for a supported safe profile; a child Python
+process cannot update the parent shell. If registration was skipped or refused, use the
 [Linux shell instructions](#4-make-path-persistent-for-your-usual-shell) or
 [macOS shell instructions](#4-keep-path-after-closing-terminal), which preserve
 Bash login-file precedence and honor Zsh `ZDOTDIR`. In Fish, instead use
-`fish_add_path "$HOME/.local/bin"` in Fish. Published v1.0.2 Unix helpers do not
-edit startup files. The new installer source described above automates persistent
-setup instead; open a fresh terminal, or use the session command for the current one.
+`fish_add_path "$HOME/.local/bin"` in Fish. Use `--no-path` to keep startup files
+unchanged; older v1.0.x Unix helpers always need manual PATH setup.
 
 ### Windows — normal PowerShell 5.1+
 
@@ -103,7 +102,7 @@ Use `Get-Help .\install-online.ps1 -Detailed` for options. Defaults detect the
 **OS** CPU (including WOW64), not just process bitness; if detection fails,
 check Settings → System → About and explicitly select `-Architecture amd64` or
 `-Architecture arm64`. Only 64-bit AMD64/ARM64 operating systems are supported.
-To pin/upgrade: `.\install-online.ps1 -Version v1.0.2` with `-Force` only for
+To pin/upgrade: `.\install-online.ps1 -Version v1.1.0` with `-Force` only for
 intentional replacement. `-BinDir` selects another user bin.
 
 Default full-path verification (quoted paths require `&`):
@@ -112,22 +111,21 @@ Default full-path verification (quoted paths require `&`):
 & "$env:LOCALAPPDATA\dockdock\bin\dockdock.exe" --version
 ```
 
-**Published v1.0.2 helper:** PATH is unchanged without `-AddToUserPath`.
-For this PowerShell process only:
+User PATH is registered automatically. Completely restart the terminal host to
+activate it, or use this fallback for the current PowerShell process only:
 
 ```powershell
 $env:Path = "$env:LOCALAPPDATA\dockdock\bin;" + $env:Path
 ```
 
-To explicitly persist **User PATH**, add `-AddToUserPath` to the install command
-(or `-Force -AddToUserPath` on a deliberate repeat). The verified offline helper
-preserves existing entries, avoids duplicates and reads back the result. It
+The verified offline helper preserves existing User PATH entries, avoids
+duplicates and reads back the result. `-AddToUserPath` remains compatible but is
+no longer required; `-NoPath` or `-AddToUserPath:$false` opts out. It
 never edits Machine PATH or the parent process's PATH. **Completely restart
 Windows Terminal/PowerShell or VS Code**, not merely a new tab, then run
 `Get-Command dockdock -All` and `dockdock --version`.
-The new installer source enables User PATH registration by default; opt out with
-`-NoPath` or `-AddToUserPath:$false`. Do not pass the new `-NoPath` switch to an
-older published offline helper that does not support it.
+Older v1.0.x offline helpers require `-AddToUserPath` to persist User PATH and
+do not recognize the new `-NoPath` switch.
 If execution policy blocks scripts, follow your organization policy or the
 manual fallback; do not bypass policy, SmartScreen, or other security controls.
 
@@ -140,7 +138,7 @@ manual fallback; do not bypass policy, SmartScreen, or other security controls.
   are capped at 2 MiB each; an archive is capped at 129 MiB.
 - Unique, well-formed exact filename SHA256 entries. The same-release manifest
   must agree with the selected archive name, OS/CPU, release and hash. Both legacy
-  `dockdock_1.0.0_...` and new `dockdock_v1.0.2_...` naming are supported **when
+  `dockdock_1.0.0_...` and new `dockdock_v1.1.0_...` naming are supported **when
   present in that release**.
 - Every downloaded offline helper (`install.py` + `release.py` on Unix;
   `install.ps1` on Windows) is SHA256-verified **before import/execution** in a
@@ -169,7 +167,7 @@ run `dockdock --check` to diagnose separately configured Docker connectivity.
 
 This secondary fallback downloads the **binary for your OS and CPU** directly.
 You do not need Go, Git, a repository clone, Python, or administrator access.
-The manual walkthrough below uses the **v1.0.2** throughout; do not
+The manual walkthrough below uses the **v1.1.0** throughout; do not
 mix archives/checksums/helpers from different releases.
 
 - [Before you start](#before-you-start)
@@ -199,7 +197,7 @@ mix archives/checksums/helpers from different releases.
    dockdock does not install Docker, start its engine, or change its permissions.
    `docker compose` is also required for Compose features. `--version` and
    `--help` work without Docker, so test installation with `--version` first.
-6. The commands download from the project's [official v1.0.2 release](https://github.com/Agilbay04/dockdock/releases/tag/v1.0.2).
+6. The commands download from the project's [official v1.1.0 release](https://github.com/Agilbay04/dockdock/releases/tag/v1.1.0).
    Checksum verification detects corruption, **not independent authenticity**:
    the files and hashes come from the same release account. Trust that source
    before executing anything. Assets are unsigned; macOS binaries are not
@@ -230,8 +228,8 @@ $arch = Read-Host 'Archive CPU: enter amd64 or arm64 (check Settings > System > 
 if ($arch -cnotin @('amd64', 'arm64')) {
     throw 'Enter exactly amd64 or arm64 after checking your OS and processor.'
 }
-$archive = "dockdock_v1.0.2_windows_$arch.zip"
-$release = 'https://github.com/Agilbay04/dockdock/releases/download/v1.0.2'
+$archive = "dockdock_v1.1.0_windows_$arch.zip"
+$release = 'https://github.com/Agilbay04/dockdock/releases/download/v1.1.0'
 $workDir = Join-Path ([IO.Path]::GetTempPath()) ('dockdock-install-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $workDir | Out-Null
 Set-Location -LiteralPath $workDir
@@ -293,7 +291,7 @@ Copy-Item -LiteralPath '.\extracted\dockdock.exe' -Destination $exe
 & $exe --version
 ```
 
-Expected final output: **`dockdock v1.0.2`**. This full-path invocation does not
+Expected final output: **`dockdock v1.1.0`**. This full-path invocation does not
 need PATH. If it fails, stop and inspect the error before changing PATH.
 Manual extraction/copying does not provide the optional installer's strict
 archive/destination checks or atomic upgrade behavior.
@@ -344,7 +342,7 @@ docker compose version
 dockdock --check
 ```
 
-- `dockdock --version` must print `dockdock v1.0.2`.
+- `dockdock --version` must print `dockdock v1.1.0`.
 - `docker version` must reach the server, not merely display the client version.
 - `docker compose version` is needed for Compose features.
 - If the engine check succeeds, start the dashboard:
@@ -394,8 +392,8 @@ refuses an existing binary, and needs neither Python nor an installer script.
     fi
     work_dir="$(mktemp -d)"
     cd "$work_dir"
-    archive="dockdock_v1.0.2_linux_$arch.tar.gz"
-    release='https://github.com/Agilbay04/dockdock/releases/download/v1.0.2'
+    archive="dockdock_v1.1.0_linux_$arch.tar.gz"
+    release='https://github.com/Agilbay04/dockdock/releases/download/v1.1.0'
     printf 'Downloading %s\n' "$archive"
     curl --fail --location --output "$archive" "$release/$archive"
     curl --fail --location --output SHA256SUMS "$release/SHA256SUMS"
@@ -409,7 +407,7 @@ refuses an existing binary, and needs neither Python nor an installer script.
 )
 ```
 
-Expected: the archive's checksum reports **`OK`**, then **`dockdock v1.0.2`**.
+Expected: the archive's checksum reports **`OK`**, then **`dockdock v1.1.0`**.
 Downloads stay in the fresh temporary folder. Your system cleans temporary files
 according to its own policy. Required command-line tools: `curl`, `tar`, `awk`,
 `sha256sum`, `mktemp`, and `install`; install missing tools through your
@@ -511,8 +509,8 @@ not the Linux `sha256sum` command.
     fi
     work_dir="$(mktemp -d)"
     cd "$work_dir"
-    archive="dockdock_v1.0.2_darwin_$arch.tar.gz"
-    release='https://github.com/Agilbay04/dockdock/releases/download/v1.0.2'
+    archive="dockdock_v1.1.0_darwin_$arch.tar.gz"
+    release='https://github.com/Agilbay04/dockdock/releases/download/v1.1.0'
     printf 'Downloading %s\n' "$archive"
     curl --fail --location --output "$archive" "$release/$archive"
     curl --fail --location --output SHA256SUMS "$release/SHA256SUMS"
@@ -526,7 +524,7 @@ not the Linux `sha256sum` command.
 )
 ```
 
-Expected: checksum **`OK`**, then **`dockdock v1.0.2`**. The download folder is
+Expected: checksum **`OK`**, then **`dockdock v1.1.0`**. The download folder is
 temporary. Required tools: `curl`, `tar`, `awk`, `shasum`, `mktemp`, and `install`.
 If macOS blocks execution, follow its security policy. Do **not** disable
 Gatekeeper or remove quarantine attributes just to force an unsigned,
@@ -710,33 +708,33 @@ Never pipe a network response into a shell.
 
 Download links for the optional files:
 
-- [install.ps1](https://github.com/Agilbay04/dockdock/releases/download/v1.0.2/install.ps1) — Windows only.
-- [install.sh](https://github.com/Agilbay04/dockdock/releases/download/v1.0.2/install.sh),
-  [install.py](https://github.com/Agilbay04/dockdock/releases/download/v1.0.2/install.py), and
-  [release.py](https://github.com/Agilbay04/dockdock/releases/download/v1.0.2/release.py)
+- [install.ps1](https://github.com/Agilbay04/dockdock/releases/download/v1.1.0/install.ps1) — Windows only.
+- [install.sh](https://github.com/Agilbay04/dockdock/releases/download/v1.1.0/install.sh),
+  [install.py](https://github.com/Agilbay04/dockdock/releases/download/v1.1.0/install.py), and
+  [release.py](https://github.com/Agilbay04/dockdock/releases/download/v1.1.0/release.py)
   — Linux/macOS: keep **all three** together; Python **3.9+** is required for
   this optional installer, not for dockdock itself.
-- [SHA256SUMS](https://github.com/Agilbay04/dockdock/releases/download/v1.0.2/SHA256SUMS)
-  and [manifest.json](https://github.com/Agilbay04/dockdock/releases/download/v1.0.2/manifest.json).
+- [SHA256SUMS](https://github.com/Agilbay04/dockdock/releases/download/v1.1.0/SHA256SUMS)
+  and [manifest.json](https://github.com/Agilbay04/dockdock/releases/download/v1.1.0/manifest.json).
 
 From a folder containing the already verified archive and helpers, examples for
 **amd64** (change the archive filename to `arm64` if that is your selected CPU):
 
 ```powershell
 # Windows PowerShell: review/verify install.ps1 before running it.
-.\install.ps1 -Source '.\dockdock_v1.0.2_windows_amd64.zip' -AddToUserPath
+.\install.ps1 -Source '.\dockdock_v1.1.0_windows_amd64.zip' -AddToUserPath
 ```
 
 Run **only the block for your OS**, not both:
 
 ```sh
 # Linux, Bash/Zsh:
-sh ./install.sh --source ./dockdock_v1.0.2_linux_amd64.tar.gz
+sh ./install.sh --source ./dockdock_v1.1.0_linux_amd64.tar.gz
 ```
 
 ```sh
 # macOS, Bash/Zsh:
-sh ./install.sh --source ./dockdock_v1.0.2_darwin_amd64.tar.gz
+sh ./install.sh --source ./dockdock_v1.1.0_darwin_amd64.tar.gz
 ```
 
 The installers also accept the verified local
@@ -746,10 +744,10 @@ verification; never use the extracted binary's hash for an archive argument.
 Windows defaults to `$env:LOCALAPPDATA\dockdock\bin`; Unix defaults to
 `$HOME/.local/bin`. `-BinDir` / `--bin-dir` select a different user-owned directory.
 
-Windows changes **User PATH only when `-AddToUserPath` is explicitly requested**;
-it does not change the current process PATH. Unix helpers never edit startup
-files. Follow the applicable OS PATH steps afterward, and restart the host
-terminal application for persistent Windows changes.
+v1.1.0 offline helpers also register PATH automatically and print the ASCII whale
+and verified version. Use `-NoPath` on Windows or `--no-path` on Unix to opt out.
+They do not update the parent process PATH. Reopen the terminal afterward; use
+the manual PATH steps above only if needed.
 
 Unix installer destinations must be user-owned, not group/world writable, and
 without symlink components. If rejected, inspect `ls -ld "$HOME/.local/bin"`.
@@ -771,9 +769,9 @@ the old installation merely to get past this check.
 
 Use the optional reviewed installer for an intentional replacement:
 
-- Windows: add `-Force` to the applicable installer command; add
-  `-AddToUserPath` only if you also want the explicit User PATH change.
-- Linux/macOS: add `--force` to the applicable installer command.
+- Windows: add `-Force` to the applicable installer command; use `-NoPath` if
+  you do not want automatic User PATH registration.
+- Linux/macOS: add `--force`; use `--no-path` to skip startup-file edits.
 
 An existing non-file/link target is refused even with the force option.
 The helpers stage and version-check before promotion. Existing-file replacement
@@ -798,8 +796,9 @@ rm -- "$HOME/.local/bin/dockdock"
 
 Only run your OS's block. For a custom installation remove that exact binary,
 not a whole shared directory. Optionally remove **only the dockdock bin entry**
-from your User PATH or the specific startup line you added; do not erase the
-rest of PATH. Docker resources/configuration and dockdock's Compose registration
+from your User PATH or only the managed block between `# >>> dockdock PATH >>>`
+and `# <<< dockdock PATH <<<` in affected startup files; do not erase unrelated
+configuration or the rest of PATH. Docker resources/configuration and dockdock's Compose registration
 metadata are retained intentionally.
 
 ## Platform coverage and limitations
@@ -814,7 +813,7 @@ and deterministic packaging.
 
 Historical hosted CI has passed native Linux/macOS unit tests, race checks, vet
 and Unix installer tests, plus native Windows build and PowerShell installer
-smoke; these results do not certify the v1.0.2 commit's native checks.
+smoke; these results do not certify the v1.1.0 commit's native checks.
 Windows smoke covers raw/ZIP installation and upgrades, hidden paths and
 junction rejection. Linux/amd64 has real Docker/terminal coverage. Cross-builds
 for all six targets do not establish every architecture's runtime behavior;
@@ -859,12 +858,12 @@ runs a native `--version` probe to confirm it, then builds with `CGO_ENABLED=0`,
 | darwin (macOS) | amd64, arm64 | `.tar.gz` | `dockdock` |
 | windows | amd64, arm64 | `.zip` | `dockdock.exe` |
 
-Default output: ignored `dist/v1.0.2/`, containing six archives named
-`dockdock_v1.0.2_OS_ARCH.EXT`, `manifest.json`, and `SHA256SUMS`.
-New maintainer builds display `dockdock v1.0.2`; machine-readable snapshot and
-manifest versions remain `1.0.2`. The already-published v1.0.0 assets retain
+Default output: ignored `dist/v1.1.0/`, containing six archives named
+`dockdock_v1.1.0_OS_ARCH.EXT`, `manifest.json`, and `SHA256SUMS`.
+New maintainer builds display `dockdock v1.1.0`; machine-readable snapshot and
+manifest versions remain `1.1.0`. The already-published v1.0.0 assets retain
 their original `dockdock_1.0.0_...` names and legacy version output; they are
-not renamed or replaced. The v1.0.2 release includes the six archives plus
+not renamed or replaced. The v1.1.0 release includes the six archives plus
 `install.py`, `install.ps1`, `install.sh`, `release.py`, `install-online.py`,
 `install-online.ps1`, `LICENSE`, `manifest.json`, and `SHA256SUMS`.
 `SHA256SUMS` covers the archives and manifest; manifest records binary hashes,

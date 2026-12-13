@@ -40,11 +40,11 @@ are supported.
 Default locations: `~/.local/bin/dockdock` (Linux/macOS) and
 `$env:LOCALAPPDATA\dockdock\bin\dockdock.exe` (Windows). Existing executables are
 refused; use `--force` / `-Force` only for an intentional upgrade. Pin a release
-with `--version v1.0.2` / `-Version v1.0.2`.
+with `--version v1.1.0` / `-Version v1.1.0`.
 
 ### PATH and completion output
 
-**New installer source, awaiting release:**
+**v1.1.0 installers:**
 
 - **Linux/macOS:** automatically configure supported Bash, Zsh or Fish startup
   files for the selected user bin directory. Existing content is preserved;
@@ -59,10 +59,9 @@ Reopen the terminal after persistent PATH setup. Completely quit/reopen Windows
 Terminal or VS Code, not just a tab; an installer cannot update its parent shell.
 Use the printed full-path command if an alias or older executable shadows it.
 
-**Release availability:** the download commands above currently fetch published
-v1.0.2 helpers, not the newer repository source. Those Unix helpers still need
-manual PATH setup; those Windows helpers require `-AddToUserPath`. New opt-out
-flags and the new completion banner are not retrofitted into old release assets.
+The download commands above select the latest stable release. Pinning an older
+v1.0.x release retains that helper's original completion output and Unix manual
+PATH behavior; previous release assets are never replaced.
 
 [Quick-install options, full-path verification and PATH setup](INSTALL.md#quick-online-installation)
 · [Manual installation, no Python](INSTALL.md#manual-installation-no-python)
@@ -79,7 +78,7 @@ dockdock
 
 Requires Docker CLI on PATH, access to a running engine, and an interactive terminal. Compose actions also require the `docker compose` plugin. Help/version work without Docker. Minimum dashboard size: **76×22**; **144×42 or larger** is recommended. Full confirmation text must fit before an operation can execute.
 
-Linux/amd64 has real Docker/terminal runtime coverage. Historical hosted CI covers native Linux/macOS unit, race, vet and offline installer checks, plus native Windows build/offline installer smoke; this is not confirmation of the v1.0.2 commit's native checks. This does not establish native macOS/Windows Docker or terminal behavior, Windows private-registry ACL safety, or runtime coverage for every architecture. Assets are unsigned; macOS assets are not notarized.
+Linux/amd64 has real Docker/terminal runtime coverage. Historical hosted CI covers native Linux/macOS unit, race, vet and offline installer checks, plus native Windows build/offline installer smoke; release-specific CI is verified separately before publication. This does not establish native macOS/Windows Docker or terminal behavior, Windows private-registry ACL safety, or runtime coverage for every architecture. Assets are unsigned; macOS assets are not notarized.
 
 ## Screenshots
 
