@@ -99,7 +99,7 @@ Five real terminal captures of dockdock v1.3.0, rendered directly from a local P
 
 ![Contextual Actions menu](docs/screenshots/actions.png)
 
-**Images** — local image listing showing image details, disk size, and active container usage.
+**Images** — local image listing showing image details, disk size, and container usage (including stopped containers).
 
 ![Images view and usage summary](docs/screenshots/images.png)
 
