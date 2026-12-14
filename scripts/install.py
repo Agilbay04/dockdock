@@ -36,6 +36,36 @@ LOGO = (
 )
 
 
+def ensure_bin_dir(bin_dir):
+    """Prepare the private install directory; return (path, notice).
+
+    A missing directory is created private (0700). An existing user-owned
+    directory that is group/world writable is tightened to 0700 and the change
+    is reported instead of aborting the install: this is the explicit install
+    target, and a group/world-writable install directory would make the
+    promoted executable replaceable by anyone in those scopes. Non-owned or
+    symlinked locations are still refused outright.
+    """
+    bin_dir = Path(bin_dir).absolute()
+    # Reject symlink components rather than follow a redirected install location.
+    for component in [bin_dir] + list(bin_dir.parents):
+        if component.is_symlink():
+            raise ValueError("bin-dir must not contain symlink components")
+    bin_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    info = bin_dir.stat()
+    if info.st_uid != os.getuid():
+        raise ValueError("bin-dir must be owned by this user: " + str(bin_dir))
+    if info.st_mode & 0o022:
+        try:
+            os.chmod(bin_dir, 0o700)
+        except OSError as exc:
+            raise ValueError(
+                "bin-dir is group/world writable and could not be secured; "
+                "run 'chmod 700 " + str(bin_dir) + "' or choose another --bin-dir") from exc
+        return bin_dir, "Secured install directory (mode 0700): " + str(bin_dir)
+    return bin_dir, None
+
+
 def install(source, bin_dir, expected=None, force=False):
     source, bin_dir = Path(source), Path(bin_dir).absolute()
     if expected is not None and not re.fullmatch(r"[a-fA-F0-9]{64}", expected):
@@ -55,13 +85,9 @@ def install(source, bin_dir, expected=None, force=False):
         raise ValueError("artifact exceeds 129 MiB")
     if expected is not None and hashlib.sha256(artifact).hexdigest() != expected.lower():
         raise ValueError("SHA256 mismatch; nothing installed")
-    # Reject symlink components rather than follow a redirected install location.
-    for component in [bin_dir] + list(bin_dir.parents):
-        if component.is_symlink():
-            raise ValueError("bin-dir must not contain symlink components")
-    bin_dir.mkdir(parents=True, exist_ok=True, mode=0o755)
-    if bin_dir.stat().st_uid != os.getuid() or bin_dir.stat().st_mode & 0o022:
-        raise ValueError("bin-dir must be owned by this user and not group/world writable")
+    bin_dir, notice = ensure_bin_dir(bin_dir)
+    if notice:
+        print(notice, file=sys.stderr)
     target = bin_dir / "dockdock"
     if target.is_symlink() or (target.exists() and not target.is_file()):
         raise ValueError("refusing symlink or non-file target, even with --force")

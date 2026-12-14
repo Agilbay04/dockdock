@@ -88,6 +88,57 @@ class DisplayVersionTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         self.release.cli_version(binary)
 
+class BinDirSafetyTests(unittest.TestCase):
+    """Install targets must be private. Existing group/world-writable user
+    directories are tightened with an explicit notice instead of rejected."""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("install", Path(__file__).with_name("install.py"))
+        self.mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.mod)
+
+    def test_existing_world_writable_user_dir_is_secured_with_notice(self):
+        import os as _os
+        import stat as _stat
+        with tempfile.TemporaryDirectory(prefix="ockdock-bindir-") as temp:
+            bin_dir = Path(temp) / "bin"
+            bin_dir.mkdir(mode=0o777)
+            _os.chmod(bin_dir, 0o777)
+            path, notice = self.mod.ensure_bin_dir(bin_dir)
+            self.assertEqual(path, bin_dir.absolute())
+            self.assertIsNotNone(notice)
+            self.assertIn(str(bin_dir.absolute()), notice)
+            self.assertIn("Secured", notice)
+            self.assertEqual(_stat.S_IMODE(bin_dir.stat().st_mode), 0o700)
+
+    def test_private_dir_is_untouched_and_missing_dir_is_created_private(self):
+        import os as _os
+        import stat as _stat
+        with tempfile.TemporaryDirectory(prefix="ockdock-bindir-") as temp:
+            existing = Path(temp) / "private"
+            existing.mkdir(mode=0o700)
+            _os.chmod(existing, 0o700)
+            path, notice = self.mod.ensure_bin_dir(existing)
+            self.assertIsNone(notice)
+            self.assertEqual(_stat.S_IMODE(path.stat().st_mode), 0o700)
+            missing = Path(temp) / "new" / "bin"
+            old_umask = _os.umask(0o002)  # hostile default-creation mode
+            try:
+                path, notice = self.mod.ensure_bin_dir(missing)
+            finally:
+                _os.umask(old_umask)
+            self.assertIsNone(notice)
+            self.assertEqual(_stat.S_IMODE(path.stat().st_mode), 0o700)
+
+    def test_symlink_components_still_refused(self):
+        with tempfile.TemporaryDirectory(prefix="ockdock-bindir-") as temp:
+            real = Path(temp) / "real"
+            real.mkdir()
+            link = Path(temp) / "link"
+            link.symlink_to(real, target_is_directory=True)
+            with self.assertRaises(ValueError):
+                self.mod.ensure_bin_dir(link / "bin")
+
 class ChecksumCoverageTests(unittest.TestCase):
     """The online installer verifies install.py/release.py via SHA256SUMS.
     A release whose checksum file omits shipped helpers fails closed."""
@@ -336,7 +387,7 @@ class InstallerTests(unittest.TestCase):
                     self.assertNotEqual(result.returncode, 0)
                     self.assertFalse((root / "bin/dockdock").exists())
 
-    def test_group_writable_bin_is_rejected_without_weakening_permissions(self):
+    def test_group_writable_bin_is_secured_and_install_proceeds(self):
         import subprocess
         scripts = Path(__file__).resolve().parent
         with tempfile.TemporaryDirectory(prefix="dockdock-private-bin-") as temp:
@@ -348,10 +399,10 @@ class InstallerTests(unittest.TestCase):
                 "--source", str(scripts.parent / "bin/dockdock"),
                 "--bin-dir", str(bindir),
             ], capture_output=True, text=True)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("not group/world writable", result.stderr)
-            self.assertEqual(bindir.stat().st_mode & 0o777, 0o775)
-            self.assertFalse((bindir / "dockdock").exists())
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Secured install directory", result.stderr)
+            self.assertEqual(bindir.stat().st_mode & 0o777, 0o700)
+            self.assertTrue((bindir / "dockdock").exists())
 
     def test_archive_install_and_failed_upgrade_preserve_binary(self):
         import os

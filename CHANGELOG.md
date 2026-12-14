@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2 — 2026-12-14
+
+### Fixed
+
+- Online installation no longer aborts when the destination (typically `~/.local/bin`) already exists with group/world write bits — the case behind `Not installed: bin-dir must be owned by this user and not group/world writable`. The installer now **tightens a user-owned destination to mode `0700` and reports** `Secured install directory (mode 0700): <path>`, creates missing destinations private, and keeps refusing non-owned or symlinked locations. If tightening fails, the error names the directory and the exact `chmod 700` fix. Notes: tightening removes group/other access to the whole destination directory; use a dedicated `--bin-dir` if you intentionally share that directory.
+
 ## 1.2.1 — 2026-12-14
 
 ### Fixed
