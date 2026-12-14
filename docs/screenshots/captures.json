@@ -1,36 +1,36 @@
 {
-  "version": "1.2.1",
-  "binary_sha256": "1d02ba10eedad4b7a0d22878ccd9a5b8e401eb711fa5054b6f53803d548b6e85",
-  "provenance": "Actual v1.2.1 PTY cells rasterized to PNG; read-only sessions on existing user resources (neutral demo SSH context metadata in the Connections capture only, never connected); no lifecycle actions; personal paths redacted where present; sidebar counts are host-wide.",
+  "version": "1.3.0",
+  "binary_sha256": "fda74885715a9777ebf4791441035622f04342e94648b9261efca389edefe39a",
+  "provenance": "Actual v1.3.0 Linux release archive payload in a PTY, cells rasterized to PNG. Read-only views of allowlisted existing Docling, Mailpit and Elasticsearch resources; resource lists filtered before capture. Header CPU/RAM are local Linux host observations. Sidebar counts are host-wide. Demo SSH context metadata is isolated, neutral and never connected/tested. No lifecycle/log/source operations. Personal paths redacted where present.",
   "captures": [
     {
       "file": "containers.png",
-      "sha256": "3412c2405637e44cda1e30a5b65214b91a053e0cfa5eccf1f061fe5a8fb5a055",
-      "stage": "Existing docling-serve container and Selected summary; read-only",
+      "sha256": "82ec33b2afda1394c3cb7fee157c6b01b70e387077dc3e8f5fa5d391c39612a8",
+      "stage": "Filtered existing Docling container and host CPU/RAM header; read-only.",
       "redacted_rows": []
     },
     {
       "file": "connections.png",
-      "sha256": "d9e2c6b9403ecc3eb999e7715c22beb77b41718779f84fb2b0800467be00c8a3",
-      "stage": "Connections manager showing default plus two neutral demo SSH context entries; metadata listing only, no connect/test",
+      "sha256": "6039125d579c14d32ad2d3b128bc2ac81618064d988b361f6605fdf8d0c561ba",
+      "stage": "Local/default and two neutral demo SSH context records, listing only; no Test/Connect.",
       "redacted_rows": []
     },
     {
       "file": "actions.png",
-      "sha256": "9efb5bd7808396ca9ec51d4cf6829d112b7f0a408889fee3b9710ac3d50669e2",
-      "stage": "Existing stopped Mailpit container Actions menu; no action executed",
+      "sha256": "61ce6882fb86a7dbcba8418ff3a2a7918961351c8add22f1e015749c4a280924",
+      "stage": "Existing stopped Mailpit Actions menu; no operation approved/executed.",
       "redacted_rows": []
     },
     {
       "file": "images.png",
-      "sha256": "b6f6f5e4470c312479c5380b65e4f2703a12cc4b47513f644fcea2ea44d1edff",
-      "stage": "Existing image, size and consumer summary; read-only",
+      "sha256": "a36d84cda1ae5be860faadb0eb599158ed30f2d9235da58d36572165e276663e",
+      "stage": "Filtered Docling image reference, size and usage; read-only.",
       "redacted_rows": []
     },
     {
       "file": "inspect.png",
-      "sha256": "627eac77e2ddef437e84d3c4ff1dd1aeed5dcd9e61c58337851cb641150d5243",
-      "stage": "Read-only existing Elasticsearch container detail; no logs or source read",
+      "sha256": "687ee58015c829148daf6fde26fae06aaf6f578ec90992e9cbcc5d5a7381c9f9",
+      "stage": "Read-only Elasticsearch whitelisted Inspect fields; no logs/raw source/environment.",
       "redacted_rows": []
     }
   ]

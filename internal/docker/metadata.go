@@ -175,13 +175,19 @@ func UsageText(r Resource) string {
 
 func (d Docker) enrichContainers(ctx context.Context, rows []Resource) []Resource {
 	meta, err := d.containerMetadata(ctx, rows)
+	return applyContainerMetadata(rows, meta, err)
+}
+
+func applyContainerMetadata(rows []Resource, meta map[string]containerMetadata, err error) []Resource {
 	for i := range rows {
 		rows[i].Health = "unknown"
-		if err != nil {
+		rows[i].Ports, rows[i].PortsKnown, rows[i].ImageID = nil, false, ""
+		c, found := meta[rows[i].ID]
+		if err != nil || !found {
 			rows[i].MetadataError = "Container metadata unavailable/incomplete"
 			continue
 		}
-		c := meta[rows[i].ID]
+		rows[i].MetadataError = ""
 		rows[i].Health = c.Health
 		rows[i].ImageID = c.ImageID
 		ports, e := metadataPorts(c)
@@ -205,6 +211,10 @@ func (d Docker) enrichImageUsage(ctx context.Context, rows []Resource) []Resourc
 	if err == nil {
 		meta, err = d.containerMetadata(ctx, containers)
 	}
+	return applyImageUsage(rows, meta, err)
+}
+
+func applyImageUsage(rows []Resource, meta map[string]containerMetadata, err error) []Resource {
 	users := map[string][]ContainerRef{}
 	if err == nil {
 		for _, c := range meta {
@@ -220,6 +230,7 @@ func (d Docker) enrichImageUsage(ctx context.Context, rows []Resource) []Resourc
 			rows[i].MetadataError = "Image usage unavailable/incomplete"
 			continue
 		}
+		rows[i].MetadataError = ""
 		rows[i].Usage.Containers = append([]ContainerRef(nil), users[rows[i].ID]...)
 	}
 	return rows

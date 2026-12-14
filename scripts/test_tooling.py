@@ -88,6 +88,21 @@ class DisplayVersionTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         self.release.cli_version(binary)
 
+class ArtifactConsistencyTests(unittest.TestCase):
+    def test_builder_refuses_binary_changed_after_archiving(self):
+        assert SPEC is not None and SPEC.loader is not None
+        release = importlib.util.module_from_spec(SPEC)
+        SPEC.loader.exec_module(release)
+        with tempfile.TemporaryDirectory(prefix="dockdock-artifact-consistency-") as temp:
+            root = Path(temp)
+            binary = root / "dockdock.exe"
+            binary.write_bytes(b"original neutral payload")
+            archive = root / "payload.zip"
+            release.archive(binary, archive, windows=True)
+            binary.write_bytes(b"changed after archiving")
+            with self.assertRaisesRegex(ValueError, "payload.*mismatch"):
+                release.checked_binary_sha256(binary, archive, windows=True)
+
 class BinDirSafetyTests(unittest.TestCase):
     """Install targets must be private. Existing group/world-writable user
     directories are tightened with an explicit notice instead of rejected."""

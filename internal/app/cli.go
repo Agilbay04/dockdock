@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"dockdock/internal/buildinfo"
 	"dockdock/internal/docker"
@@ -40,6 +41,8 @@ func RunCLI(ctx context.Context, args []string, out, stderr io.Writer, terminal 
 	fs.SetOutput(stderr)
 	var explicit, snapshot string
 	var version, about, check, help bool
+	var refreshInterval time.Duration
+	fs.DurationVar(&refreshInterval, "refresh-interval", 0, "TUI auto-refresh interval: 0 disables; minimum 1s; default local 3s, SSH 10s")
 	fs.StringVar(&explicit, "context", "", "pin a Docker context (overrides Docker environment)")
 	fs.StringVar(&snapshot, "snapshot", "", "read-only JSON: --snapshot [containers|images|volumes|networks|compose]")
 	fs.BoolVar(&check, "check", false, "read-only Docker daemon readiness check")
@@ -69,6 +72,16 @@ func RunCLI(ctx context.Context, args []string, out, stderr io.Writer, terminal 
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
+		return 2
+	}
+	refreshExplicit := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "refresh-interval" {
+			refreshExplicit = true
+		}
+	})
+	if refreshInterval < 0 || (refreshInterval > 0 && refreshInterval < time.Second) {
+		fmt.Fprintln(stderr, "--refresh-interval must be 0 (manual only) or at least 1s")
 		return 2
 	}
 	if fs.NArg() != 0 {
@@ -145,6 +158,9 @@ func RunCLI(ctx context.Context, args []string, out, stderr io.Writer, terminal 
 		return 0
 	}
 	m := tui.NewModel(ctx, d, d.Endpoint.Banner(), d.Endpoint.Identity())
+	if refreshExplicit {
+		m.SetRefreshInterval(refreshInterval)
+	}
 	defer m.Close()
 	_, err = tea.NewProgram(m, tea.WithContext(ctx), tea.WithOutput(out)).Run()
 	if err != nil {

@@ -1,7 +1,7 @@
 package buildinfo
 
 // Version is the canonical numeric version for machine-readable metadata.
-const Version = "1.2.2"
+const Version = "1.3.0"
 
 // DisplayVersion is the human-facing version, with exactly one v prefix.
 const DisplayVersion = "v" + Version

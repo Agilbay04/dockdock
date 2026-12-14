@@ -186,12 +186,21 @@ func (m *Model) applyConnection(msg connectionResultMsg) tea.Cmd {
 	active := msg.next.ActiveConnection()
 	memory := m.rememberActive(active)
 	m.endpointCancel()
+	m.resetHostMetrics()
 	m.ctx, m.endpointCancel = context.WithCancel(m.sessionCtx)
 	m.backend = msg.next
 	m.endpoint = active.Identity
 	m.banner = safetext.OneLine(msg.next.Endpoint.Banner())
 	m.transport = safetext.OneLine(active.Kind)
 	for i := range m.rows {
+		if m.listCancel[i] != nil {
+			m.listCancel[i]()
+			m.listCancel[i] = nil
+		}
+		m.loaded[i] = false
+		m.completedAt[i] = time.Time{}
+		m.loadFailures[i] = 0
+		m.enriching[i] = false
 		m.rows[i] = nil
 		m.selected[i] = ""
 		m.filter[i] = ""
@@ -199,6 +208,7 @@ func (m *Model) applyConnection(msg connectionResultMsg) tea.Cmd {
 		m.loading[i] = false
 		m.refreshAfter[i] = false
 		m.listErrors[i] = ""
+		m.finishRead(docker.Section(i))
 		m.generation[i]++
 	}
 	m.closePane()
@@ -222,7 +232,7 @@ func (m *Model) applyConnection(msg connectionResultMsg) tea.Cmd {
 	}
 	m.closeConnections()
 	m.status = "Connected · " + m.banner
-	return tea.Batch(m.refresh(m.section), memory)
+	return tea.Batch(m.refresh(m.section), memory, m.sampleHostMetrics())
 }
 
 func (m *Model) openConnections() tea.Cmd {

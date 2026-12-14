@@ -18,5 +18,5 @@ func OpenDocker(ctx context.Context, explicit string) (Docker, error) {
 	if err != nil {
 		return Docker{}, err
 	}
-	return Docker{Exec: Process{Path: path, Env: DockerEnvironment(env)}, Endpoint: ep}, nil
+	return Docker{Exec: Process{Path: path, Env: DockerEnvironment(env)}, Endpoint: ep, reads: &readState{}}, nil
 }

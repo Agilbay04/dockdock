@@ -119,7 +119,9 @@ func driveHistoryCommands(m *Model, cmd tea.Cmd) {
 	}
 	msg := cmd()
 	if batch, ok := msg.(tea.BatchMsg); ok {
-		for _, c := range batch {
+		// Exercise refresh/history only: host sampling has its own injected fixtures.
+		// Never invoke the real local/SSH metrics capability in history tests.
+		for _, c := range batch[:min(2, len(batch))] {
 			driveHistoryCommands(m, c)
 		}
 		return
@@ -209,7 +211,7 @@ func historyNext(t *testing.T, name, path string) docker.Docker {
 func historyOnly(t *testing.T, cmd tea.Cmd) tea.Cmd {
 	t.Helper()
 	batch, ok := cmd().(tea.BatchMsg)
-	if !ok || len(batch) != 2 {
+	if !ok || len(batch) != 3 {
 		t.Fatal("missing refresh/history batch")
 	}
 	return batch[1]
@@ -290,7 +292,7 @@ func TestStartupYesThenConnectionsDefaultUsesRealControllerCallbacks(t *testing.
 			m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
 			batch := m.Init()().(tea.BatchMsg)
 			m.Update(batch[0]())
-			m.Update(batch[2]()) // actual startup probe; do not run the periodic tick
+			m.Update(batch[1]()) // startup probe; polling starts only after list completion
 			if m.startup == nil || m.startup.yes {
 				t.Fatal("missing default-No offer")
 			}

@@ -285,8 +285,7 @@ func (m *Model) mouseClick(h hitRegion) tea.Cmd {
 		m.selected[m.section] = h.resource.Key
 	case h.id == "section":
 		m.closePane()
-		m.section = h.section
-		return m.refresh(m.section)
+		return m.visitSection(h.section)
 	case h.id == "source":
 		if h.section != m.section || !m.allowAction("local:compose.source", h.resource) {
 			return nil
@@ -303,7 +302,7 @@ func (m *Model) mouseClick(h hitRegion) tea.Cmd {
 		if m.pane.mode != "" {
 			return m.openPane(m.pane.mode)
 		}
-		return m.refresh(m.section)
+		return m.manualRefresh(m.section)
 	case h.id == "help":
 		return m.openPane("help")
 	case h.id == "connections":
@@ -370,10 +369,6 @@ func (m *Model) View() tea.View {
 	mainW := w - mainX - 1
 	state := "CONNECTED"
 	style := bright
-	if m.loading[m.section] {
-		state = "REFRESHING"
-		style = warning
-	}
 	if m.listErrors[m.section] != "" {
 		state = "UNAVAILABLE"
 		style = danger
@@ -382,13 +377,17 @@ func (m *Model) View() tea.View {
 		state = "WORKING"
 		style = warning
 	}
-	c.put(2, 1, 17, "◈ dockdock "+buildinfo.DisplayVersion, bright)
+	for y, line := range strings.Split(buildinfo.HeaderLogo, "\n") {
+		c.put(1, y, buildinfo.HeaderLogoWidth, line, bright)
+	}
+	c.put(16, 0, w-32, "dockdock "+buildinfo.DisplayVersion, bright)
 	endpointHeader := "context · " + m.banner
 	if m.transport != "" {
 		endpointHeader = m.transport + " · " + m.banner
 	}
-	c.put(mainX, 1, mainW-18, endpointHeader, slate)
-	c.put(w-18, 1, 17, state, style)
+	c.put(16, 1, w-17, endpointHeader, slate)
+	c.put(w-14, 0, 13, state, style)
+	c.put(16, 2, w-17, m.hostMetricsText(), muted)
 	c.box(1, 3, sidebar-1, h-5, "WORKSPACE")
 	navStep := 3
 	if h <= 24 {
@@ -403,7 +402,11 @@ func (m *Model) View() tea.View {
 		}
 		c.put(2, y, sidebar-3, label, st)
 		c.put(2, y+1, sidebar-3, "", st)
-		c.put(5, y+1, sidebar-6, fmt.Sprintf("%d loaded", len(m.rows[s])), muted.Background(st.GetBackground()))
+		count := "? loaded"
+		if m.loaded[s] {
+			count = fmt.Sprintf("%d loaded", len(m.rows[s]))
+		}
+		c.put(5, y+1, sidebar-6, count, muted.Background(st.GetBackground()))
 		c.region(2, y, sidebar-3, 2, hitRegion{id: "section", section: s, token: m.modalID})
 	}
 	c.button(2, h-6, "Connections", hitRegion{id: "connections", token: m.modalID, disabled: m.connectionEntryReason()})
@@ -525,16 +528,16 @@ func (m *Model) View() tea.View {
 			if item.State == "" {
 				value = "○ unknown"
 			}
-			c.put(mainX+2, y+1, tableW-4, containerSecondary(item, tableW-4), st)
+			c.put(mainX+2, y+1, tableW-4, containerSecondary(item, tableW-4, m.rowMeta[m.section]), st)
 		}
 		if item.Kind == docker.Images {
-			c.put(mainX+2, y+1, tableW-4, docker.UsageText(item), st)
+			c.put(mainX+2, y+1, tableW-4, imageRowText(item, m.rowMeta[m.section]), st)
 		}
 		c.put(mainX+nameW+2, y, 14, value, stateStyle)
 		c.region(mainX+1, y, tableW-2, rowHeight, hitRegion{id: "select", section: m.section, resource: item, token: m.modalID})
 	}
 	if len(rows) == 0 {
-		c.put(mainX+2, 12, tableW-4, "No matching resources", muted)
+		c.put(mainX+2, 12, tableW-4, m.emptyListText(), muted)
 	}
 	dx, dy, dw, dh := detailX, 9, detailW, tableH
 	if detailX == 0 {
@@ -543,10 +546,13 @@ func (m *Model) View() tea.View {
 		dw = mainW
 		dh = h - dy - 4
 	}
-	drawSelected(c, r, dx, dy, dw, dh)
+	drawSelectedMeta(c, r, dx, dy, dw, dh, m.rowMeta[m.section])
 	status := m.status
 	if status == "" {
-		status = "Select a resource · click a toolbar action · auto-refresh 3s"
+		status = "Select a resource · " + m.refreshPolicyText()
+	}
+	if m.manualRead[m.section] && m.loading[m.section] {
+		status = "refreshing…"
 	}
 	if m.listErrors[m.section] != "" {
 		status = m.listErrors[m.section]

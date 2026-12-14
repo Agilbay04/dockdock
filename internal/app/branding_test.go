@@ -9,7 +9,7 @@ import (
 
 func TestDockdockBranding(t *testing.T) {
 	var out, stderr bytes.Buffer
-	if RunCLI(context.Background(), []string{"--version"}, &out, &stderr, false, nil) != 0 || out.String() != "dockdock v1.2.2\n" {
+	if RunCLI(context.Background(), []string{"--version"}, &out, &stderr, false, nil) != 0 || out.String() != "dockdock v1.3.0\n" {
 		t.Fatal(out.String(), stderr.String())
 	}
 	out.Reset()

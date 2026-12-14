@@ -147,7 +147,12 @@ func ParseResources(s Section, data []byte) ([]Resource, error) {
 	return rows, nil
 }
 
-func (d Docker) List(ctx context.Context, s Section) ([]Resource, error) {
+// ListBase returns current base identities without container metadata I/O.
+// Compose, Networks and Volumes already have complete list representations.
+func (d Docker) ListBase(ctx context.Context, s Section) (result []Resource, listErr error) {
+	finish := d.performance().begin(phaseBaseList)
+	defer func() { finish(listErr) }()
+	epoch := d.baseEpoch()
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	if s == Compose {
@@ -169,6 +174,26 @@ func (d Docker) List(ctx context.Context, s Section) ([]Resource, error) {
 		return nil, err
 	}
 	rows, err := ParseResources(s, b)
+	if err != nil {
+		return nil, err
+	}
+	if s == Containers {
+		d.rememberBase(rows, epoch)
+	}
+	if s == Containers || s == Images {
+		for i := range rows {
+			rows[i].Health = "unknown"
+			rows[i].MetadataError = "Metadata pending"
+		}
+	}
+	return rows, nil
+}
+
+// List preserves synchronous bounded list behavior for existing callers.
+func (d Docker) List(ctx context.Context, s Section) ([]Resource, error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	rows, err := d.ListBase(ctx, s)
 	if err != nil {
 		return nil, err
 	}

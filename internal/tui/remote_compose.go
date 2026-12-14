@@ -46,6 +46,7 @@ type remoteComposeState struct {
 }
 
 type remoteComposeMsg struct {
+	endpoint   string
 	generation uint64
 	verb       string
 	output     string
@@ -64,8 +65,9 @@ var remoteComposeButtons = []struct{ label, id, verb string }{
 	{"Close", "remote-close", ""},
 }
 
-func (m *Model) closeRemoteCompose() {
-	if m.remote != nil && m.remote.loading {
+func (m *Model) closeRemoteCompose() tea.Cmd {
+	uncertain := m.remote != nil && m.remote.loading
+	if uncertain {
 		m.status = "Cancellation requested; server outcome may be uncertain."
 	}
 	if m.remoteCancel != nil {
@@ -75,6 +77,10 @@ func (m *Model) closeRemoteCompose() {
 	m.remoteGeneration++
 	m.remote = nil
 	m.modalID++
+	if uncertain {
+		return m.postActionRefresh(docker.Compose)
+	}
+	return nil
 }
 
 func (m *Model) remoteReviewLines() []string {
@@ -103,8 +109,7 @@ func (m *Model) remoteComposeAction(id string) tea.Cmd {
 		return nil
 	}
 	if id == "remote-close" {
-		m.closeRemoteCompose()
-		return nil
+		return m.closeRemoteCompose()
 	}
 	if id == "remote-edit" {
 		return m.openRemoteEditor()
@@ -156,7 +161,7 @@ func (m *Model) remoteComposeKey(k string) tea.Cmd {
 	if s.mode == "verb" {
 		if s.loading {
 			if k == "esc" {
-				m.closeRemoteCompose()
+				return m.closeRemoteCompose()
 			}
 			return nil
 		}
@@ -180,8 +185,7 @@ func (m *Model) remoteComposeKey(k string) tea.Cmd {
 	}
 	switch k {
 	case "esc":
-		m.closeRemoteCompose()
-		return nil
+		return m.closeRemoteCompose()
 	case "tab":
 		s.focus = (s.focus + 1) % len(remoteComposeButtons)
 	case "shift+tab":
@@ -201,7 +205,7 @@ func (m *Model) remoteComposeClick(h hitRegion) tea.Cmd {
 	if s.mode == "verb" {
 		if s.loading {
 			if h.id == "remote-cancel" {
-				m.closeRemoteCompose()
+				return m.closeRemoteCompose()
 			}
 			return nil
 		}
@@ -238,6 +242,11 @@ func (m *Model) remoteComposeSubmit() tea.Cmd {
 	p, verb := s.project, s.verb
 	m.remoteGeneration++
 	generation := m.remoteGeneration
+	endpoint := m.endpoint
+	if m.remotePending == nil {
+		m.remotePending = make(map[uint64]string)
+	}
+	m.remotePending[generation] = endpoint
 	ctx, cancel := context.WithCancel(m.sessionCtx)
 	m.remoteCancel = cancel
 	s.loading = true
@@ -246,26 +255,36 @@ func (m *Model) remoteComposeSubmit() tea.Cmd {
 	return func() tea.Msg {
 		defer cancel()
 		if err := ctx.Err(); err != nil {
-			return remoteComposeMsg{generation: generation, verb: verb, err: err}
+			return remoteComposeMsg{endpoint: endpoint, generation: generation, verb: verb, err: err}
 		}
 		out, err := backend.RemoteComposeVerb(ctx, p, verb)
 		if ctx.Err() != nil {
 			err = ctx.Err()
 		}
-		return remoteComposeMsg{generation: generation, verb: verb, output: out, err: err}
+		return remoteComposeMsg{endpoint: endpoint, generation: generation, verb: verb, output: out, err: err}
 	}
 }
 
 func (m *Model) remoteComposeResult(msg remoteComposeMsg) tea.Cmd {
-	if m.remote == nil || !m.remote.loading || msg.generation != m.remoteGeneration {
+	endpoint, pending := m.remotePending[msg.generation]
+	if !pending || endpoint != msg.endpoint {
 		return nil
+	}
+	delete(m.remotePending, msg.generation)
+	if endpoint != m.endpoint {
+		return nil
+	}
+	if m.remote == nil || !m.remote.loading || msg.generation != m.remoteGeneration {
+		// A cancelled request can still mutate the server after an earlier
+		// reconciliation. Invalidate again without reviving its old dialog.
+		return m.postActionRefresh(docker.Compose)
 	}
 	m.remote.loading = false
 	m.remoteCancel = nil
 	m.modalID++
 	if msg.err != nil {
 		m.remote.err = docker.CleanError(msg.err.Error())
-		return nil
+		return m.postActionRefresh(docker.Compose)
 	}
 	m.closeRemoteCompose()
 	m.closePane()
@@ -273,7 +292,7 @@ func (m *Model) remoteComposeResult(msg remoteComposeMsg) tea.Cmd {
 	m.pane.title = "Remote compose " + safetext.OneLine(msg.verb)
 	m.pane.content = safetext.Safe(msg.output)
 	m.status = "Remote Compose " + safetext.OneLine(msg.verb) + " ran on the server; no local files were used"
-	return m.refresh(m.section)
+	return m.postActionRefresh(m.section)
 }
 
 func (m *Model) drawRemoteCompose(c *canvas) {

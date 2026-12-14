@@ -35,6 +35,35 @@ func knownValue(s string) string {
 	return s
 }
 
+// metaDisplay controls how unknown metadata renders. Rows may temporarily lack
+// enrichment (pending) or lack it because verification failed (failed); both
+// states use quiet placeholders instead of loud unknown values.
+type metaDisplay int
+
+const (
+	metaCurrent metaDisplay = iota
+	metaPending
+	metaFailed
+)
+
+func metaValue(known string, meta metaDisplay) string {
+	if meta != metaCurrent {
+		return "—"
+	}
+	return known
+}
+
+// imageRowText is the resource table's usage line for an image row.
+func imageRowText(r docker.Resource, meta metaDisplay) string {
+	if meta == metaPending {
+		return "loading metadata…"
+	}
+	if meta == metaFailed {
+		return "—"
+	}
+	return docker.UsageText(r)
+}
+
 // Names are not IDs, even when they consist entirely of hexadecimal digits.
 // Docker's dangling image reference is the sole explicitly ID-valued name.
 func selectedName(r docker.Resource) string {
@@ -45,6 +74,10 @@ func selectedName(r docker.Resource) string {
 }
 
 func selectedFields(r docker.Resource) []string {
+	return selectedFieldsMeta(r, metaCurrent)
+}
+
+func selectedFieldsMeta(r docker.Resource, meta metaDisplay) []string {
 	if r.Target == "" {
 		return []string{"No resource selected"}
 	}
@@ -62,9 +95,9 @@ func selectedFields(r docker.Resource) []string {
 	}
 	switch r.Kind {
 	case docker.Containers:
-		lines = append(lines, "State: "+knownValue(r.State), "Health: "+docker.HealthEnum(r.Health), "", "Image / status: "+knownValue(r.Summary), "Ports: "+portCounts(r))
+		lines = append(lines, "State: "+knownValue(r.State), "Health: "+metaValue(docker.HealthEnum(r.Health), meta), "", "Image / status: "+knownValue(r.Summary), "Ports: "+metaValue(portCounts(r), meta))
 	case docker.Images:
-		lines = append(lines, "", "Size: "+knownValue(r.Summary), "Usage: "+docker.UsageText(r))
+		lines = append(lines, "", "Size: "+knownValue(r.Summary), "Usage: "+metaValue(docker.UsageText(r), meta))
 	case docker.Volumes:
 		lines = append(lines, "", "Driver: "+knownValue(r.Summary))
 	case docker.Networks:
@@ -84,6 +117,8 @@ func selectedFields(r docker.Resource) []string {
 	}
 	if r.MetadataError != "" {
 		lines = append(lines, "", "Metadata: "+r.MetadataError)
+	} else if meta == metaPending {
+		lines = append(lines, "", "Metadata: loading…")
 	}
 	return lines
 }
@@ -108,7 +143,13 @@ func portCounts(r docker.Resource) string {
 	return fmt.Sprintf("%d published / %d exposed", published, exposed)
 }
 
-func containerSecondary(r docker.Resource, width int) string {
+func containerSecondary(r docker.Resource, width int, meta metaDisplay) string {
+	if meta == metaPending {
+		return "loading metadata…"
+	}
+	if meta == metaFailed {
+		return "Health: — · Ports: —"
+	}
 	text := "Health: " + docker.HealthEnum(r.Health) + " · Ports: " + portCounts(r)
 	if ansi.StringWidth(text) > width {
 		text = docker.HealthEnum(r.Health) + " · Ports: " + portCounts(r)
@@ -131,7 +172,11 @@ func bindingText(p docker.Port) string {
 // bindings/consumers. The reserved navigation row can carry overflow when there
 // is no spare body row; only blank separators may be removed to make room.
 func selectedLines(r docker.Resource, width, capacity int) (lines []string, hint string, fits bool) {
-	lines = selectedFields(r)
+	return selectedLinesMeta(r, width, capacity, metaCurrent)
+}
+
+func selectedLinesMeta(r docker.Resource, width, capacity int, meta metaDisplay) (lines []string, hint string, fits bool) {
+	lines = selectedFieldsMeta(r, meta)
 	hint = "↵ Inspect · full details"
 	total, limit := 0, 0
 	if r.Target != "" {
@@ -190,17 +235,21 @@ func selectedLines(r docker.Resource, width, capacity int) (lines []string, hint
 }
 
 func drawSelected(c *canvas, r docker.Resource, x, y, w, h int) {
+	drawSelectedMeta(c, r, x, y, w, h, metaCurrent)
+}
+
+func drawSelectedMeta(c *canvas, r docker.Resource, x, y, w, h int, meta metaDisplay) {
 	if h < 3 {
 		return
 	}
-	fields, hint, fits := selectedLines(r, w-4, h-3)
+	fields, hint, fits := selectedLinesMeta(r, w-4, h-3, meta)
 	if h < 10 || !fits {
 		summary, title := "No resource selected", "SELECTED"
 		if r.Target != "" {
 			title = "SELECTED · Inspect ↵"
 			value := r.State
 			if r.Kind == docker.Images {
-				value = docker.UsageText(r)
+				value = imageRowText(r, meta)
 			}
 			if r.Kind == docker.Volumes || r.Kind == docker.Networks {
 				value = r.Summary
@@ -218,13 +267,15 @@ func drawSelected(c *canvas, r docker.Resource, x, y, w, h int) {
 			} else {
 				compact = append(compact, "Metadata: "+r.MetadataError)
 			}
+		} else if r.Target != "" && meta == metaPending && h > 3 {
+			compact = append(compact, "Metadata: loading…")
 		}
 		if r.Target != "" {
 			if r.Kind == docker.Containers {
-				compact = append(compact, "Health: "+docker.HealthEnum(r.Health), "Ports: "+portCounts(r))
+				compact = append(compact, "Health: "+metaValue(docker.HealthEnum(r.Health), meta), "Ports: "+metaValue(portCounts(r), meta))
 			}
 			if r.Kind == docker.Images {
-				compact = append(compact, "Size: "+knownValue(r.Summary), "Usage: "+docker.UsageText(r))
+				compact = append(compact, "Size: "+knownValue(r.Summary), "Usage: "+metaValue(docker.UsageText(r), meta))
 			}
 		}
 		compact = compact[:min(len(compact), h-2)]

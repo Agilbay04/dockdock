@@ -40,11 +40,11 @@ are supported.
 Default locations: `~/.local/bin/dockdock` (Linux/macOS) and
 `$env:LOCALAPPDATA\dockdock\bin\dockdock.exe` (Windows). Existing executables are
 refused; use `--force` / `-Force` only for an intentional upgrade. Pin a release
-with `--version v1.2.2` / `-Version v1.2.2`.
+with `--version v1.3.0` / `-Version v1.3.0`.
 
 ### PATH and completion output
 
-**v1.2.2 installers:**
+**v1.3.0 installers:**
 
 - **Linux/macOS:** automatically configure supported Bash, Zsh or Fish startup
   files for the selected user bin directory. Existing content is preserved;
@@ -82,7 +82,7 @@ Linux/amd64 has real Docker/terminal runtime coverage. Historical hosted CI cove
 
 ## Screenshots
 
-Five real terminal captures of dockdock v1.2.2, rendered directly from a local PTY session—not mockups. They show live local Docker resources in read-only views (plus the Connections manager with neutral demo context metadata, never connected) with no container actions executed. Sensitive local paths are redacted, and sidebar counts reflect the full host environment. [Capture index](docs/screenshots/README.md).
+Five real terminal captures of dockdock v1.3.0, rendered directly from a local PTY session—not mockups. They show live local Docker resources in read-only views (plus the Connections manager with neutral demo context metadata, never connected) with no container actions executed. Sensitive local paths are redacted, and sidebar counts reflect the full host environment. [Capture index](docs/screenshots/README.md).
 
 **Containers** — a selected container, showing continuous row highlighting and the Selected summary panel.
 
@@ -111,11 +111,9 @@ Five real terminal captures of dockdock v1.2.2, rendered directly from a local P
 
 ## How dockdock works
 
-**Development status:** the SSH connection updates, startup prompt and
-on-server Compose editing ship in **v1.2.2** (full Go tests, live SSH/Engine
-checks, actual terminal sessions and independent security reviews). Published
-release assets match this section; the earlier rejected development candidate is
-historical.
+**v1.3.0** adds configurable resource refresh, calm progressive loading and a
+compact whale header with Linux host CPU/RAM monitoring. SSH connections and
+on-server Compose editing remain explicit, session-scoped workflows.
 
 ![dockdock execution and connection paths](docs/architecture.svg)
 
@@ -133,18 +131,18 @@ attempt keeps the current endpoint.
   the configured Docker context. An in-app connection changes only dockdock's
   own session—it never runs
   `docker context use` or alters the Docker CLI default.
-- **SSH connections (unreleased source):** a saved connection is a Docker
+- **SSH connections:** a saved connection is a Docker
   Context (name + endpoint metadata in `~/.docker/contexts/`). Authentication
   rides the existing OpenSSH setup—keys, agent and host verification; dockdock
   stores no passwords or private keys.
-- **Compose on a server (in progress):** compose files live with the
+- **Compose on a server:** compose files live with the
   project on the server, so remote edit and `docker compose` run **on the
   server** through an SSH channel. Locally attached projects keep their local
   behavior. Bind-mount paths always refer to the daemon's host filesystem.
 - **Every confirmation names its target:** actions display the active endpoint,
   and switching servers clears cached state first.
 
-## Connections (unreleased source)
+## Connections
 
 The Connections manager adds session-scoped selection of existing Docker
 contexts, SSH connection creation and removal of unused context metadata.
@@ -166,10 +164,11 @@ editing/removing the same context concurrently from other tools: removal checks
 are not an atomic compare-and-delete transaction across Docker CLI processes.
 
 SSH authentication and host verification follow the existing OpenSSH setup;
-prepare keys/agent and verify the server outside the TUI. Captured requests are
-noninteractive and bounded. Contexts live in Docker's configuration directory
+prepare keys/agent and verify the server outside the TUI. Password-only SSH is
+unsupported: captured requests are noninteractive and bounded. Contexts live in Docker's configuration directory
 (`~/.docker/contexts/` by default, or the selected `DOCKER_CONFIG` directory).
-No remembered-server auto-connect or credential store is added.
+Remember Last Server uses an explicit startup prompt (default No), never silent
+auto-connect. No credential store is added.
 
 **Remember Last Server** stores only the last successful SSH context's name and
 identity, in private `dockdock/last-connection.json` beside the project registry.
@@ -183,8 +182,8 @@ unavailable; do not infer native support from cross-builds.
 
 For remote Compose, discovered server paths are not local-file authority.
 An explicit local association keeps local editing/Compose-CLI behavior. The
-separate, opt-in **Edit remote / Compose on server** flow is in progress and
-must not silently fall back to a local file with the same path. Save and apply
+separate, opt-in **Edit remote / Compose on server** flow runs on the server and
+never silently falls back to a local file with the same path. Save and apply
 remain separate approvals; bind-mount paths refer to the daemon's host.
 Multi-server concurrent dashboards and arbitrary remote-shell UI remain out of
 scope.
@@ -285,6 +284,20 @@ Broken registrations can be unregistered even if their directory/files are missi
 
 **Down** is separate: it stops/removes the project's Docker containers/networks while preserving volumes, images, orphans and the private registration. Containers remain existing-only with no Create/Run-new action. New Compose drafts do not write files until Save, and source operations never imply Up.
 
+## Refresh and host monitor
+
+Resource polling defaults to **3s local / 10s SSH**; `--refresh-interval 15s`
+changes it and `--refresh-interval 0` makes resource refresh manual-only.
+Background reads are silent, without a read badge; manual Refresh uses quiet
+status text. First loads hold briefly (~250ms) for metadata, then use pending
+placeholders on slow links; failures back off. The independent **5s** header
+monitor continues even with resource polling disabled. CPU/RAM measure Linux
+hosts only: local Unix sockets read the client host, which may differ from a
+proxied daemon or Docker VM. SSH sampling uses the selected host and existing
+keys/agent and host verification. Optional OpenSSH ControlMaster reuse stays
+under your control. See [Refresh and remote performance](docs/remote-performance.md)
+and [Header host monitor](docs/host-monitor.md) for limits and troubleshooting.
+
 ## Keyboard and mouse
 
 Click sidebar rows, resource rows, buttons, forms and dialogs. Row actions bind the rendered stable identity, not a new row index after refresh.
@@ -341,4 +354,4 @@ go build -trimpath -o bin/dockdock-next ./cmd/dockdock
 
 Unit tests use injected backends/subprocesses and disposable files; no Docker daemon is required. CLI orchestration lives in `internal/app`, Docker operations and guarded source I/O in `internal/docker`, interaction/rendering in `internal/tui`; shared leaves are `internal/safetext` and `internal/buildinfo`. See `internal/README.md` for the architecture.
 
-Actions runs on main pushes, pull requests and manual dispatch. Hosted checks cover formatting, tests/race/vet on Linux/macOS, secret and vulnerability scanning, six-target cross-builds and temporary-destination installer checks. Native Windows coverage is **build/install smoke only**, not a passing application security suite or Docker/TUI validation. CI does not publish, tag, upload releases or require project secrets; releases are published separately. See [CONTRIBUTING.md](CONTRIBUTING.md) for gates and [INSTALL.md](INSTALL.md) for packaging.
+Actions runs on main pushes, pull requests and manual dispatch. Hosted checks cover formatting, tests/race/vet on Linux/macOS, secret and vulnerability scanning, six-target cross-builds and temporary-destination installer checks. The Windows lane includes native Go tests/vet and build/install smoke; this is not a passing application security-suite/ACL certification or Docker/TUI validation. CI does not publish, tag, upload releases or require project secrets; releases are published separately. See [CONTRIBUTING.md](CONTRIBUTING.md) for gates and [INSTALL.md](INSTALL.md) for packaging.

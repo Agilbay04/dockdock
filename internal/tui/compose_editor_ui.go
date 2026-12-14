@@ -199,37 +199,37 @@ func (m *Model) saveSource() tea.Cmd {
 	}
 }
 
-func (m *Model) sourceResult(msg sourceMsg) {
+func (m *Model) sourceResult(msg sourceMsg) tea.Cmd {
 	e := m.source
 	if e == nil || msg.generation != m.sourceGeneration {
-		return
+		return nil
 	}
 	e.loading = false
 	e.saving = false
 	if msg.remote != e.remote {
 		e.err = "Compose source mode changed; text retained, cancel and reopen"
-		return
+		return nil
 	}
 	if !m.remoteSourceCurrent() {
 		e.err = "REMOTE server " + e.server + ": endpoint changed; text retained, cancel and reopen"
-		return
+		return nil
 	}
 	if msg.err != nil {
 		e.err = docker.CleanError(msg.err.Error())
 		if e.remote {
 			e.err = "REMOTE server " + e.server + ": " + e.err
 		}
-		return
+		return nil
 	}
 	if msg.doc == nil {
 		e.err = "Compose file result unavailable; text retained"
-		return
+		return nil
 	}
 	if e.remote {
 		p, d := e.project, msg.doc
 		if d.New || d.Index != e.index || e.index < 0 || e.index >= len(p.Files) || d.Path != p.Files[e.index] || d.Project.Name != p.Name || d.Project.Endpoint != p.Endpoint || d.Project.Directory != p.Directory || !slices.Equal(d.Project.Files, p.Files) {
 			e.err = "REMOTE server " + e.server + ": file identity changed; text retained, cancel and reopen"
-			return
+			return nil
 		}
 	}
 	wasNew := e.doc != nil && e.doc.New
@@ -239,7 +239,6 @@ func (m *Model) sourceResult(msg sourceMsg) {
 		e.project = p
 		r := docker.Resource{Kind: docker.Compose, Key: p.Name, ID: p.Name, Name: p.Name, Target: p.Name, Project: &p, State: "local source"}
 		e.resource = r
-		m.rows[docker.Compose] = append(m.rows[docker.Compose], r)
 		m.selected[docker.Compose] = r.Key
 	}
 	e.text = msg.doc.Text
@@ -251,11 +250,13 @@ func (m *Model) sourceResult(msg sourceMsg) {
 		if e.remote {
 			m.status = "Saved REMOTE Compose file on server " + e.server + ": " + safetext.OneLine(e.doc.Path) + "; no Up/restart/build was run"
 		}
+		return m.postActionRefresh(docker.Compose)
 	} else {
 		e.cursor = 0
 		e.offset = 0
 		e.preview = true
 	}
+	return nil
 }
 
 func (e *composeEditor) insert(text string) {

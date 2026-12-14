@@ -351,7 +351,7 @@ func (d Docker) Connect(parent context.Context, c Connection) (Docker, error) {
 	// Keep the named identity and definition checks, but never re-resolve the
 	// transport through mutable context metadata at command execution time.
 	ep.executionAddress = fresh.Address
-	next := Docker{Exec: d.Exec, Endpoint: ep, Store: d.Store}
+	next := Docker{Exec: d.Exec, Endpoint: ep, Store: d.Store, reads: &readState{}}
 	if err = next.Check(ctx); err != nil {
 		return d, connectionReadError(ctx, err, "cannot connect to Docker endpoint; check Docker and SSH configuration")
 	}
@@ -359,6 +359,7 @@ func (d Docker) Connect(parent context.Context, c Connection) (Docker, error) {
 	if err = next.verify(ctx); err != nil {
 		return d, connectionReadError(ctx, err, "cannot verify Docker context definition; refresh Connections")
 	}
+	d.InvalidateReadCache()
 	return next, nil
 }
 

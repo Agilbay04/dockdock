@@ -90,6 +90,14 @@ def read_payload(source, windows=False, data=None):
     return source.read_bytes()
 
 
+def checked_binary_sha256(binary, path, windows=False):
+    """Bind manifest metadata to the bytes actually stored in the archive."""
+    payload_hash = hashlib.sha256(read_payload(path, windows=windows)).hexdigest()
+    if payload_hash != sha256(binary):
+        raise ValueError("archive payload hash mismatch; release not promoted")
+    return payload_hash
+
+
 SAFE_ASSET = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 
 
@@ -169,7 +177,7 @@ def main():
             filename = f"dockdock_v{version}_{system}_{arch}" + (".zip" if system == "windows" else ".tar.gz")
             path = publish / filename
             archive(binary, path, system == "windows")
-            records.append(dict(file=filename, os=system, arch=arch, sha256=sha256(path), binary_sha256=sha256(binary)))
+            records.append(dict(file=filename, os=system, arch=arch, sha256=sha256(path), binary_sha256=checked_binary_sha256(binary, path, system == "windows")))
             print(filename, flush=True)
         if fingerprint() != before:
             raise ValueError("source changed during build; artifacts not promoted")

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0 — 2026-12-14
+
+### Added
+
+- Compact ASCII whale alongside the header name/version, plus a read-only Linux host CPU/RAM monitor with labelled icons. SSH samples the selected host; unsupported transports/platforms show unavailable rather than container totals. Metrics are independent of resource polling and never gate list loading. See `docs/host-monitor.md` for sources, sampling and local socket-proxy limitations.
+
+### Changed
+
+- Refresh/loading performance: completion-relative configurable TUI polling (local 3s / SSH 10s by default, `--refresh-interval 0` for manual-only resource polling), freshness-aware section revisits, progressive container/image metadata, and bounded shared read snapshots. Existing endpoint checks and fresh mutation validation remain mandatory. See `docs/remote-performance.md` for scope and verification limits.
+- Calm refresh: background reads no longer blink a status badge or replace current health/ports/usage with temporary unknown values. A short first-load hold publishes fast metadata atomically; slow metadata uses quiet placeholders. Unchanged data keeps an identical view.
+- Updated installation/usage guides and regenerated all five gallery captures from the exact v1.3.0 Linux archive payload.
+
+### Fixed
+
+- Reconcile caches after failed/cancelled remote Compose operations and late completions, and queue authoritative refreshes after source Save/Create so old in-flight lists cannot overwrite new source registrations.
+- Repeated load errors use bounded completion-relative backoff; one cancellable poll timer avoids accumulating redundant sleeping refresh timers.
+
 ## 1.2.2 — 2026-12-14
 
 ### Fixed

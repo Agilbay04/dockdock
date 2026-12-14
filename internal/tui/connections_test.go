@@ -147,6 +147,9 @@ func TestConnectionsTestAndConnectIsolation(t *testing.T) {
 		m.filterCursor[i] = 5
 		m.listErrors[i] = "error"
 		m.refreshAfter[i] = true
+		m.loaded[i] = true
+		m.completedAt[i] = time.Now()
+		m.enriching[i] = true
 		m.generation[i] = 4
 	}
 	m.Update(renderedClick(t, m.View(), "[ Test ]")())
@@ -174,7 +177,7 @@ func TestConnectionsTestAndConnectIsolation(t *testing.T) {
 		t.Fatal("context switch lifecycle")
 	}
 	for i := range m.rows {
-		if len(m.rows[i]) != 0 || m.filter[i] != "" || m.selected[i] != "" || m.filterCursor[i] != 0 || m.listErrors[i] != "" || m.refreshAfter[i] || m.generation[i] <= 4 {
+		if len(m.rows[i]) != 0 || m.filter[i] != "" || m.selected[i] != "" || m.filterCursor[i] != 0 || m.listErrors[i] != "" || m.refreshAfter[i] || m.loaded[i] || !m.completedAt[i].IsZero() || m.enriching[i] || m.generation[i] <= 4 {
 			t.Fatal("cache survived switch", i)
 		}
 	}
@@ -457,7 +460,7 @@ func TestConnectionsPolicyRenderingAndExpiredRequests(t *testing.T) {
 	if !strings.Contains(ansi.Strip(m.View().Content), "canceled") {
 		t.Fatal("canceled provider success accepted")
 	}
-	if _, cmd := m.Update(tickMsg{}); cmd == nil {
+	if _, cmd := m.Update(tickMsg{endpoint: m.endpoint, generation: m.pollGeneration}); cmd == nil {
 		t.Fatal("tick rescheduling missing")
 	}
 	if b.lists != 0 {

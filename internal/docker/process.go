@@ -27,6 +27,7 @@ type Process struct {
 	Env     []string
 	Limit   int
 	Timeout time.Duration
+	perf    *performance // nil disables memory-only boundary measurements
 }
 
 type boundedBuffer struct {
@@ -80,7 +81,9 @@ func (p Process) RunInput(parent context.Context, input []byte, args ...string) 
 	return p.runInput(parent, input, p.Limit, false, args...)
 }
 
-func (p Process) runInput(parent context.Context, input []byte, byteLimit int, combined bool, args ...string) ([]byte, error) {
+func (p Process) runInput(parent context.Context, input []byte, byteLimit int, combined bool, args ...string) (output []byte, runErr error) {
+	finish := p.perf.begin(phaseProcess)
+	defer func() { finish(runErr) }()
 	timeout := p.Timeout
 	if timeout <= 0 {
 		timeout = 15 * time.Second

@@ -21,14 +21,41 @@ type Backend interface {
 	Mutate(context.Context, docker.Action) error
 }
 
-type refreshMsg struct {
+type progressiveLister interface {
+	ListBase(context.Context, docker.Section) ([]docker.Resource, error)
+	EnrichList(context.Context, docker.Section, []docker.Resource) ([]docker.Resource, error)
+}
+
+type enrichMsg struct {
+	endpoint   string
 	section    docker.Section
 	generation uint64
-	rows       []docker.Resource
+	base, rows []docker.Resource
 	err        error
 }
 
-type tickMsg time.Time
+type refreshMsg struct {
+	endpoint    string
+	progressive bool
+	section     docker.Section
+	generation  uint64
+	rows        []docker.Resource
+	err         error
+}
+
+type tickMsg struct {
+	endpoint   string
+	generation uint64
+}
+
+// holdMsg publishes held first-load base rows after the publication hold
+// expires before metadata completion.
+type holdMsg struct {
+	endpoint   string
+	section    docker.Section
+	generation uint64
+	base       []docker.Resource
+}
 
 type actionMsg struct {
 	generation uint64
@@ -102,6 +129,8 @@ func (m *Model) confirmKey(msg tea.KeyPressMsg) tea.Cmd {
 }
 
 type Model struct {
+	metrics              hostMetricsState
+	listGate             chan struct{}
 	closed               bool
 	sessionCtx           context.Context
 	endpointCancel       context.CancelFunc
@@ -119,7 +148,22 @@ type Model struct {
 	filter               [5]string
 	filterCursor         [5]int
 	loading              [5]bool
+	enriching            [5]bool
+	listCancel           [5]context.CancelFunc
+	loaded               [5]bool
+	completedAt          [5]time.Time
+	loadFailures         [5]uint8
+	pollGeneration       uint64
+	pollPending          uint64
+	pollCancel           context.CancelFunc
+	refreshInterval      time.Duration
+	refreshConfigured    bool
 	refreshAfter         [5]bool
+	manualRead           [5]bool
+	pendingBase          [5][]docker.Resource
+	rowMeta              [5]metaDisplay
+	enrichWait           [5]chan tea.Msg
+	publishHold          time.Duration
 	listErrors           [5]string
 	generation           [5]uint64
 	filtering            bool
@@ -150,20 +194,17 @@ type Model struct {
 	remote               *remoteComposeState
 	remoteGeneration     uint64
 	remoteCancel         context.CancelFunc
+	remotePending        map[uint64]string // captured endpoint for completions after cancellation
 }
 
 func NewModel(ctx context.Context, b Backend, banner, endpoint string) *Model {
 	ctx, cancel := context.WithCancel(ctx)
 	endpointCtx, endpointCancel := context.WithCancel(ctx)
-	m := &Model{backend: b, ctx: endpointCtx, sessionCtx: ctx, endpointCancel: endpointCancel, cancel: cancel, banner: safetext.OneLine(banner), endpoint: endpoint, width: 80, height: 24}
+	m := &Model{listGate: make(chan struct{}, 2), backend: b, ctx: endpointCtx, sessionCtx: ctx, endpointCancel: endpointCancel, cancel: cancel, banner: safetext.OneLine(banner), endpoint: endpoint, width: 80, height: 24, publishHold: 250 * time.Millisecond}
 	if provider, ok := b.(connectionProvider); ok {
 		m.transport = safetext.OneLine(provider.ActiveConnection().Kind)
 	}
 	return m
-}
-
-func tick() tea.Cmd {
-	return tea.Tick(RefreshInterval, func(t time.Time) tea.Msg { return tickMsg(t) })
 }
 
 // Close cancels pending model work when the terminal program exits.
@@ -172,26 +213,44 @@ func (m *Model) Close() {
 		return
 	}
 	m.closed = true
+	m.resetHostMetrics()
 	m.cancel()
 	m.closeStartup()
 	m.closeConnections()
 }
 
 func (m *Model) Init() tea.Cmd {
-	return tea.Batch(m.refresh(m.section), tick(), m.lastServerProbe())
+	return tea.Batch(m.refresh(m.section), m.lastServerProbe(), m.sampleHostMetrics())
 }
 
 func (m *Model) refresh(s docker.Section) tea.Cmd {
 	if m.loading[s] {
 		return nil
 	}
+	if m.pollCancel != nil {
+		m.pollCancel()
+	}
 	m.loading[s] = true
+	m.enriching[s] = false
 	m.generation[s]++
 	generation := m.generation[s]
-	backend, ctx := m.backend, m.ctx
+	if m.listCancel[s] != nil {
+		m.listCancel[s]()
+	}
+	ctx, cancel := context.WithCancel(m.ctx)
+	m.listCancel[s] = cancel
+	backend, endpoint, gate := m.backend, m.endpoint, m.listGate
 	return func() tea.Msg {
+		if err := acquireListSlot(ctx, gate); err != nil {
+			return refreshMsg{endpoint: endpoint, section: s, generation: generation, err: err}
+		}
+		defer func() { <-gate }()
+		if p, ok := backend.(progressiveLister); ok && (s == docker.Containers || s == docker.Images) {
+			rows, err := p.ListBase(ctx, s)
+			return refreshMsg{endpoint: endpoint, progressive: true, section: s, generation: generation, rows: rows, err: err}
+		}
 		rows, err := backend.List(ctx, s)
-		return refreshMsg{section: s, generation: generation, rows: rows, err: err}
+		return refreshMsg{endpoint: endpoint, section: s, generation: generation, rows: rows, err: err}
 	}
 }
 
@@ -232,6 +291,37 @@ func (m *Model) move(delta int) {
 	m.selected[m.section] = rows[i].Key
 }
 
+// publishRows installs a new row snapshot for s together with how its unknown
+// metadata should render, and repairs the selection around the new identities.
+func (m *Model) publishRows(s docker.Section, rows []docker.Resource, meta metaDisplay) {
+	m.rows[s] = rows
+	m.loaded[s] = true
+	m.rowMeta[s] = meta
+	found := false
+	for _, r := range rows {
+		if r.Key == m.selected[s] {
+			found = true
+			break
+		}
+	}
+	if !found {
+		m.selected[s] = ""
+		if len(rows) > 0 {
+			m.selected[s] = rows[0].Key
+		}
+	}
+}
+
+// samePending reports whether base still matches the in-flight progressive
+// request and the rows it may be published against. Late results can never
+// retarget resources whose full identity changed.
+func (m *Model) samePending(s docker.Section, base []docker.Resource) bool {
+	if !sameListIdentity(base, m.pendingBase[s]) {
+		return false
+	}
+	return len(m.rows[s]) == 0 || sameListIdentity(base, m.rows[s])
+}
+
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.closed {
 		return m, nil
@@ -248,7 +338,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case connectionsMsg:
 		m.connectionsResult(msg)
 	case sourceMsg:
-		m.sourceResult(msg)
+		return m, m.sourceResult(msg)
 	case preparedMsg:
 		if msg.generation != m.opGeneration {
 			return m, nil
@@ -310,11 +400,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.pane.mode = "output"
 		m.pane.title = msg.operation.Draft.Kind
 		m.pane.content = safetext.Safe(text)
-		if m.loading[m.section] {
-			m.refreshAfter[m.section] = true
-			return m, nil
-		}
-		return m, m.refresh(m.section)
+		return m, m.postActionRefresh(m.section)
 	case handoffMsg:
 		if msg.generation != m.opGeneration {
 			return m, nil
@@ -388,39 +474,158 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.status = m.pane.content
 		}
 		m.pane.offset = min(m.pane.offset, max(0, len(m.paneLines())-m.paneCapacity()))
+	case holdMsg:
+		if msg.endpoint != m.endpoint || msg.generation != m.generation[msg.section] || !m.samePending(msg.section, msg.base) {
+			return m, nil
+		}
+		wait := m.enrichWait[msg.section]
+		m.enrichWait[msg.section] = nil
+		if !m.loaded[msg.section] {
+			// The hold expired before metadata: show the verified base rows
+			// with a quiet pending subline until enrichment lands.
+			m.publishRows(msg.section, msg.base, metaPending)
+		}
+		if wait == nil {
+			return m, nil
+		}
+		return m, func() tea.Msg { return <-wait }
+	case enrichMsg:
+		if msg.endpoint != m.endpoint || msg.section != m.section || msg.generation != m.generation[msg.section] || !m.samePending(msg.section, msg.base) {
+			return m, nil
+		}
+		m.loading[msg.section] = false
+		m.enriching[msg.section] = false
+		m.pendingBase[msg.section] = nil
+		m.enrichWait[msg.section] = nil
+		if m.refreshAfter[msg.section] {
+			m.refreshAfter[msg.section] = false
+			m.invalidateReads()
+			return m, m.refresh(msg.section)
+		}
+		if msg.err != nil {
+			// Never present pre-error metadata as current: fall back to base
+			// rows whose unknown fields render as quiet placeholders.
+			m.listErrors[msg.section] = docker.CleanError(msg.err.Error())
+			m.publishRows(msg.section, msg.base, metaFailed)
+		} else if sameListIdentity(msg.base, msg.rows) {
+			m.listErrors[msg.section] = ""
+			m.publishRows(msg.section, msg.rows, metaCurrent)
+		} else {
+			// Enriched identities drifted from the request base and can never
+			// be shown against changed resources.
+			m.publishRows(msg.section, msg.base, metaFailed)
+		}
+		m.completeRefresh(msg.section, msg.err)
+		m.finishRead(msg.section)
+		return m, m.poll()
 	case refreshMsg:
-		if msg.generation != m.generation[msg.section] {
+		if msg.endpoint != m.endpoint || msg.generation != m.generation[msg.section] {
 			return m, nil
 		}
 		m.loading[msg.section] = false
 		if m.refreshAfter[msg.section] {
 			m.refreshAfter[msg.section] = false
+			m.invalidateReads()
 			return m, m.refresh(msg.section)
 		}
 		if msg.err != nil {
 			m.listErrors[msg.section] = docker.CleanError(msg.err.Error())
-			return m, nil
+			m.completeRefresh(msg.section, msg.err)
+			m.finishRead(msg.section)
+			return m, m.poll()
 		}
 		m.listErrors[msg.section] = ""
-		m.rows[msg.section] = msg.rows
-		found := false
-		for _, r := range msg.rows {
-			if r.Key == m.selected[msg.section] {
-				found = true
-				break
+		if msg.progressive && len(msg.rows) > 0 {
+			base := append([]docker.Resource(nil), msg.rows...)
+			// Each holder keeps its own snapshot so late publications can be
+			// identity-checked against independently mutated state.
+			m.pendingBase[msg.section] = append([]docker.Resource(nil), base...)
+			p := m.backend.(progressiveLister)
+			ctx, cancel := context.WithCancel(m.ctx)
+			if m.listCancel[msg.section] != nil {
+				m.listCancel[msg.section]()
 			}
-		}
-		if !found {
-			m.selected[msg.section] = ""
-			if len(msg.rows) > 0 {
-				m.selected[msg.section] = msg.rows[0].Key
+			m.listCancel[msg.section] = cancel
+			endpoint, section, generation := msg.endpoint, msg.section, msg.generation
+			gate := m.listGate
+			m.loading[msg.section] = true
+			m.enriching[msg.section] = true
+			m.completedAt[msg.section] = time.Now()
+			enrich := func() tea.Msg {
+				result := append([]docker.Resource(nil), base...)
+				if err := acquireListSlot(ctx, gate); err != nil {
+					return enrichMsg{endpoint: endpoint, section: section, generation: generation, base: result, err: err}
+				}
+				defer func() { <-gate }()
+				rows, err := p.EnrichList(ctx, section, append([]docker.Resource(nil), result...))
+				return enrichMsg{endpoint: endpoint, section: section, generation: generation, base: result, rows: rows, err: err}
 			}
+			if !m.loaded[msg.section] {
+				// First load: hold base publication briefly so a fast metadata
+				// pass publishes its rows atomically; slow metadata falls back
+				// to the held base rows with a quiet pending subline.
+				wait := make(chan tea.Msg, 1)
+				m.enrichWait[msg.section] = wait
+				hold := m.publishHold
+				return m, func() tea.Msg {
+					go func() { wait <- enrich() }()
+					timer := time.NewTimer(hold)
+					defer timer.Stop()
+					select {
+					case msg := <-wait:
+						return msg
+					case <-timer.C:
+						return holdMsg{endpoint: endpoint, section: section, generation: generation, base: append([]docker.Resource(nil), base...)}
+					case <-ctx.Done():
+						return <-wait
+					}
+				}
+			}
+			if !sameListIdentity(base, m.rows[msg.section]) {
+				// Changed identity set: publish the new base rows early.
+				// With a matching identity the displayed rows keep showing
+				// until enrichment completes, so values never degrade.
+				m.publishRows(msg.section, base, metaPending)
+			}
+			return m, enrich
 		}
+		m.publishRows(msg.section, msg.rows, metaCurrent)
+		m.completeRefresh(msg.section, nil)
+		m.finishRead(msg.section)
+		return m, m.poll()
+	case hostMetricsMsg:
+		return m, m.completeHostMetrics(msg)
+	case hostMetricsTickMsg:
+		if msg.endpoint != m.endpoint || msg.generation != m.metrics.generation || !m.metrics.waiting || m.closed {
+			return m, nil
+		}
+		m.metrics.waiting = false
+		return m, m.sampleHostMetrics()
 	case tickMsg:
-		if m.startup != nil || m.remote != nil || m.connections != nil || m.source != nil || m.pending != nil || m.pendingOp != nil || m.form != nil || m.menu || m.busy {
-			return m, tick()
+		if msg.generation != m.pollPending {
+			return m, nil
 		}
-		return m, tea.Batch(m.refresh(m.section), tick())
+		m.pollPending = 0
+		m.pollCancel = nil
+		if !m.pollingEnabled() {
+			return m, nil
+		}
+		if msg.endpoint != m.endpoint || msg.generation != m.pollGeneration {
+			if m.loading[m.section] {
+				return m, nil
+			}
+			return m, m.poll()
+		}
+		if m.loading[m.section] {
+			return m, nil
+		}
+		if m.pane.mode != "" || m.startup != nil || m.remote != nil || m.connections != nil || m.source != nil || m.pending != nil || m.pendingOp != nil || m.form != nil || m.menu || m.busy {
+			return m, m.poll()
+		}
+		if time.Since(m.completedAt[m.section]) < m.retryDelay(m.section) {
+			return m, m.poll()
+		}
+		return m, m.refresh(m.section)
 	case actionMsg:
 		if msg.generation != m.opGeneration || msg.action.Endpoint != m.endpoint {
 			return m, nil
@@ -437,11 +642,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// A queued refresh runs after an old in-flight list completes, so the
 		// post-action list cannot overlap it or apply a pre-action snapshot.
 		s := msg.action.Resource.Kind
-		if m.loading[s] {
-			m.refreshAfter[s] = true
-			return m, nil
-		}
-		return m, m.refresh(s)
+		return m, m.postActionRefresh(s)
 	case tea.KeyPressMsg:
 		k := msg.String()
 		if m.connections != nil {
@@ -574,22 +775,16 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "k", "up":
 			m.move(-1)
 		case "1", "2", "3", "4", "5":
-			m.modalID++
-			m.section = visualSections[int(k[0]-'1')]
-			return m, m.refresh(m.section)
+			return m, m.visitSection(visualSections[int(k[0]-'1')])
 		case "shift+tab":
-			m.modalID++
-			m.section = adjacentSection(m.section, -1)
-			return m, m.refresh(m.section)
+			return m, m.visitSection(adjacentSection(m.section, -1))
 		case "tab":
-			m.modalID++
-			m.section = adjacentSection(m.section, 1)
-			return m, m.refresh(m.section)
+			return m, m.visitSection(adjacentSection(m.section, 1))
 		case "/":
 			m.filtering = true
 			m.filterCursor[m.section] = len([]rune(m.filter[m.section]))
 		case "r":
-			return m, m.refresh(m.section)
+			return m, m.manualRefresh(m.section)
 		case "s":
 			m.ask("start")
 		case "S":
