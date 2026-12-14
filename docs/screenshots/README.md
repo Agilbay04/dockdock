@@ -1,6 +1,6 @@
 # Key-feature gallery
 
-Authentic dockdock v1.2.0 PTY cells, rasterized directly to PNG—not mockups.
+Authentic dockdock v1.2.1 PTY cells, rasterized directly to PNG—not mockups.
 Live local Docker resources were captured in read-only views;
 no lifecycle actions, Exec sessions, logs, or raw Compose-source views were triggered during capture.
 The Connections capture lists two neutral demo SSH context entries (example.test
