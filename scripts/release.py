@@ -90,12 +90,48 @@ def read_payload(source, windows=False, data=None):
     return source.read_bytes()
 
 
+SAFE_ASSET = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
+
+
+def refresh_checksums(directory):
+    """Rewrite SHA256SUMS to cover every shipped regular file.
+
+    The online installer verifies install.py/release.py and the archives via
+    SHA256SUMS, so a checksum file that omits helpers makes installation fail
+    closed. Call this after copying all helpers into the release directory and
+    before uploading; SHA256SUMS never lists itself.
+    """
+    root = Path(directory)
+    if not root.is_dir():
+        raise ValueError("release output directory is missing")
+    names = []
+    for item in sorted(root.iterdir()):
+        if item.name == "SHA256SUMS":
+            continue
+        if not item.is_file() or item.is_symlink() or not SAFE_ASSET.fullmatch(item.name):
+            raise ValueError("unsafe release asset layout: " + item.name)
+        names.append(item.name)
+    if not names:
+        raise ValueError("no shipped assets to checksum")
+    sums = [(name, sha256(root / name)) for name in names]
+    (root / "SHA256SUMS").write_text("".join(f"{digest}  {name}\n" for name, digest in sorted(sums)), encoding="ascii")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=Path(__file__).resolve().parent.parent)
     parser.add_argument("--out", type=Path, help="new output directory; default SOURCE/dist/vVERSION")
     parser.add_argument("--go", default="go", help="Go executable (no shell interpolation)")
+    parser.add_argument("--refresh-checksums", action="store_true",
+                        help="rewrite SHA256SUMS for an existing release directory after helpers were copied")
     args = parser.parse_args()
+    if args.refresh_checksums:
+        out = args.out if args.out is not None else None
+        if out is None:
+            raise ValueError("--refresh-checksums requires --out pointing at the release directory")
+        refresh_checksums(out)
+        print(f"Checksums refreshed: {out / 'SHA256SUMS'}")
+        return
     source = args.source.resolve()
     text = (source / "internal/buildinfo/version.go").read_text()
     versions = re.findall(r'^const Version = "([^"]+)"$', text, re.M)

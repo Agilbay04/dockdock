@@ -40,11 +40,11 @@ are supported.
 Default locations: `~/.local/bin/dockdock` (Linux/macOS) and
 `$env:LOCALAPPDATA\dockdock\bin\dockdock.exe` (Windows). Existing executables are
 refused; use `--force` / `-Force` only for an intentional upgrade. Pin a release
-with `--version v1.2.0` / `-Version v1.2.0`.
+with `--version v1.2.1` / `-Version v1.2.1`.
 
 ### PATH and completion output
 
-**v1.2.0 installers:**
+**v1.2.1 installers:**
 
 - **Linux/macOS:** automatically configure supported Bash, Zsh or Fish startup
   files for the selected user bin directory. Existing content is preserved;
@@ -82,7 +82,7 @@ Linux/amd64 has real Docker/terminal runtime coverage. Historical hosted CI cove
 
 ## Screenshots
 
-Five real terminal captures of dockdock v1.2.0, rendered directly from a local PTY session—not mockups. They show live local Docker resources in read-only views (plus the Connections manager with neutral demo context metadata, never connected) with no container actions executed. Sensitive local paths are redacted, and sidebar counts reflect the full host environment. [Capture index](docs/screenshots/README.md).
+Five real terminal captures of dockdock v1.2.1, rendered directly from a local PTY session—not mockups. They show live local Docker resources in read-only views (plus the Connections manager with neutral demo context metadata, never connected) with no container actions executed. Sensitive local paths are redacted, and sidebar counts reflect the full host environment. [Capture index](docs/screenshots/README.md).
 
 **Containers** — a selected container, showing continuous row highlighting and the Selected summary panel.
 
@@ -112,7 +112,7 @@ Five real terminal captures of dockdock v1.2.0, rendered directly from a local P
 ## How dockdock works
 
 **Development status:** the SSH connection updates, startup prompt and
-on-server Compose editing ship in **v1.2.0** (full Go tests, live SSH/Engine
+on-server Compose editing ship in **v1.2.1** (full Go tests, live SSH/Engine
 checks, actual terminal sessions and independent security reviews). Published
 release assets match this section; the earlier rejected development candidate is
 historical.

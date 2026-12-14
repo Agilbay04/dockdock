@@ -88,6 +88,51 @@ class DisplayVersionTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         self.release.cli_version(binary)
 
+class ChecksumCoverageTests(unittest.TestCase):
+    """The online installer verifies install.py/release.py via SHA256SUMS.
+    A release whose checksum file omits shipped helpers fails closed."""
+
+    def setUp(self):
+        self.mod = importlib.util.module_from_spec(SPEC)
+        SPEC.loader.exec_module(self.mod)
+
+    def test_refresh_checksums_covers_every_shipped_asset(self):
+        import hashlib
+        import re as _re
+        with tempfile.TemporaryDirectory(prefix="dockdock-checksums-") as temp:
+            out = Path(temp)
+            shipped = ["LICENSE", "SHA256SUMS", "install-online.ps1", "install-online.py",
+                       "install.ps1", "install.py", "install.sh", "manifest.json",
+                       "release.py", "dockdock_v1.2.1_linux_amd64.tar.gz"]
+            for name in shipped:
+                if name != "SHA256SUMS":
+                    (out / name).write_bytes(("fixture:" + name).encode())
+            (out / "SHA256SUMS").write_text("stale checksum line\n", encoding="ascii")
+            self.mod.refresh_checksums(out)
+            lines = (out / "SHA256SUMS").read_text(encoding="ascii").splitlines()
+            seen = {}
+            for line in lines:
+                match = _re.fullmatch(r"([a-fA-F0-9]{64})  ([A-Za-z0-9][A-Za-z0-9_.-]*)", line)
+                self.assertIsNotNone(match, line)
+                seen[match.group(2)] = match.group(1).lower()
+            expected = sorted(n for n in shipped if n != "SHA256SUMS")
+            self.assertEqual(sorted(seen), expected)
+            for name, digest in seen.items():
+                self.assertEqual(digest, hashlib.sha256((out / name).read_bytes()).hexdigest())
+            # The installer's strict name grammar must accept every entry.
+            for name in seen:
+                self.assertIsNotNone(_re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name))
+
+    def test_refresh_checksums_refuses_unsafe_or_missing_layout(self):
+        with tempfile.TemporaryDirectory(prefix="dockdock-checksums-") as temp:
+            out = Path(temp)
+            (out / "bad name.txt").write_bytes(b"x")
+            with self.assertRaises(ValueError):
+                self.mod.refresh_checksums(out)
+            (out / "bad name.txt").unlink()
+            with self.assertRaises(ValueError):
+                self.mod.refresh_checksums(out)  # nothing shipped
+
 class ArchiveTests(unittest.TestCase):
     def setUp(self):
         self.mod = importlib.util.module_from_spec(SPEC)

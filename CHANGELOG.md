@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1 — 2026-12-14
+
+### Fixed
+
+- **Online installation from the v1.2.0 release failed closed** with `Not installed: release download/verification failed`: its published `SHA256SUMS` listed only the six archives and `manifest.json`, while `install-online.py` / `install-online.ps1` verify `install.py`, `release.py` (and `install.ps1`) through that same checksum file. v1.2.0 assets remain unchanged and its online helpers will keep failing; use **v1.2.1 or newer** for online installation. Manual archive installation from v1.2.0 is unaffected.
+- `scripts/release.py` gains `--refresh-checksums`, which rewrites `SHA256SUMS` over every shipped asset after release helpers are copied, with regression tests proving installer-verification coverage and rejecting unsafe/empty layouts. The release checklist now runs it before uploading.
+
 ## 1.2.0 — 2026-12-14
 
 ### Added
