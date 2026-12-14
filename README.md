@@ -82,11 +82,15 @@ Linux/amd64 has real Docker/terminal runtime coverage. Historical hosted CI cove
 
 ## Screenshots
 
-Four real terminal captures of dockdock v1.0.2, rendered directly from a local PTY session—not mockups. They show live local Docker resources in read-only views with no container actions executed. Sensitive local paths are redacted, and sidebar counts reflect the full host environment. [Capture index](docs/screenshots/README.md).
+Five real terminal captures of dockdock v1.2.0, rendered directly from a local PTY session—not mockups. They show live local Docker resources in read-only views (plus the Connections manager with neutral demo context metadata, never connected) with no container actions executed. Sensitive local paths are redacted, and sidebar counts reflect the full host environment. [Capture index](docs/screenshots/README.md).
 
-**Containers** — an active container selected, showing continuous row highlighting and the Selected summary panel.
+**Containers** — a selected container, showing continuous row highlighting and the Selected summary panel.
 
 ![Containers dashboard](docs/screenshots/containers.png)
+
+**Connections** — the Connections manager listing the local engine and saved SSH contexts, with Test/Connect/Add/Edit/Remove actions and the active endpoint in the header.
+
+![Connections manager](docs/screenshots/connections.png)
 
 <details>
 <summary>Actions, Images and Inspect</summary>
