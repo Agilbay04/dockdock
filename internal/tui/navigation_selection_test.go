@@ -45,7 +45,7 @@ func TestSidebarSelectionMatchesItsTwoLineHitRegion(t *testing.T) {
 				m.height = height
 				grid := renderedCellGrid(m.View().Content)
 				step := 3
-				if height < 24 {
+				if height <= 24 {
 					step = 2
 				}
 				y := 5 + (visualNumber(section)-1)*step

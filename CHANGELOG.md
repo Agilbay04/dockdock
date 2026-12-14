@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.2.0 — 2026-12-14
+
+### Added
+
+- **Connections manager (F2):** session-only selection of existing local/SSH Docker Contexts with read-only Test and explicit Connect; never runs `docker context use` or changes the Docker CLI default.
+- **Add/Edit/Remove SSH connections:** create and update reviewed connection metadata (name fixed on edit), default-Cancel review dialogs, and metadata-only removal with default/app-active/current-context protections. No passwords or private keys are stored; authentication stays in OpenSSH (keys/agent/host verification).
+- **Remember Last Server:** after a successful SSH connect, an implicit Local/default launch offers **Connect now? Yes / No** (default No). History stores only the connection name + identity, is written only on success, and clears when switching to Local. Explicit CLI/environment endpoint choices suppress the offer.
+- **Compose on the SSH server:** for discovered SSH projects without a local association, an explicit remote mode reads/edits the project's Compose files over SSH and runs fixed `docker compose` verbs (`up/down/start/stop/restart/ps/logs`) on the server. Save never runs lifecycle commands; every verb shows server, project, directory, ordered files and verb before a default-Cancel approval.
+- Embedded POSIX Python3 helper for remote file I/O (sent over SSH, no installation or daemon, no unsafe SFTP fallback): descriptor-rooted no-follow access, streaming byte limits, opened-version conflict checks, permission-preserving inode-stable no-ops, exclusive staging with verified publication and unique retained backups. Unavailable server support fails closed.
+- A dark execution/connections architecture diagram (`docs/architecture.svg`) and updated README/INSTALL coverage: requirements, trust boundaries and limits for remote Compose and PATH registration.
+
+### Fixed
+
+- Mouse clicks in Connections were silently dropped after no-op Home/End navigation or clicking an already-selected row (Bubble Tea retains `lastView.OnMouse` for equal views); stale-hit protections for real transitions remain unchanged.
+- Release source fingerprints now include the embedded `remote_helper.py` build input.
+
+### Compatibility
+
+- Remote Compose editing requires the server's Python3 (`-I -S`, POSIX dirfd/no-follow/replace/fsync) and Docker Compose; unsupported servers fail closed. Remote source limits: strict absolute ASCII paths, ≤16 files, 2 MiB/file, 3 MiB wire, 256 KiB interactive editor input.
+- Remote Save is compare-before-replace with conflict detection and unique server backups (`.dockdock-backup-*`)—not hostile same-user CAS or a crash-atomic multi-file transaction. Timeout/disconnect may leave publication uncertain; keep the dirty buffer and inspect backups before retrying.
+- Native Docker/TUI runtime coverage remains Linux/amd64; hosted CI now runs native Go unit tests on Windows in addition to Linux/macOS, but macOS/Windows Docker/TUI runtime and Windows ACL/registry certification need real hosts. Previous release tags and assets are unchanged.
+
 ## 1.1.0 — 2026-12-13
 
 ### Added

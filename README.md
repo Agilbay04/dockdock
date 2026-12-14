@@ -40,11 +40,11 @@ are supported.
 Default locations: `~/.local/bin/dockdock` (Linux/macOS) and
 `$env:LOCALAPPDATA\dockdock\bin\dockdock.exe` (Windows). Existing executables are
 refused; use `--force` / `-Force` only for an intentional upgrade. Pin a release
-with `--version v1.1.0` / `-Version v1.1.0`.
+with `--version v1.2.0` / `-Version v1.2.0`.
 
 ### PATH and completion output
 
-**v1.1.0 installers:**
+**v1.2.0 installers:**
 
 - **Linux/macOS:** automatically configure supported Bash, Zsh or Fish startup
   files for the selected user bin directory. Existing content is preserved;
@@ -105,6 +105,126 @@ Four real terminal captures of dockdock v1.0.2, rendered directly from a local P
 
 </details>
 
+## How dockdock works
+
+**Development status:** the SSH connection updates, startup prompt and
+on-server Compose editing ship in **v1.2.0** (full Go tests, live SSH/Engine
+checks, actual terminal sessions and independent security reviews). Published
+release assets match this section; the earlier rejected development candidate is
+historical.
+
+![dockdock execution and connection paths](docs/architecture.svg)
+
+Startup flow: **CLI/environment/configured endpoint → optional last-server
+offer (Yes / No, default No) → bounded connection check → pinned session
+endpoint → dashboard**. Remembered history never connects by itself; a failed
+attempt keeps the current endpoint.
+
+- **Engine requests:** dockdock runs the local Docker CLI with argument arrays
+  (`dockdock → Docker CLI → daemon`), without a local shell or Docker SDK.
+  The separate remote Compose channel executes fixed commands over OpenSSH.
+  SSH execution crosses the server's shell boundary: remote arguments must be
+  validated and quoted; local argv alone does not prevent remote injection.
+- **Explicit endpoint selection:** startup follows CLI options, environment and
+  the configured Docker context. An in-app connection changes only dockdock's
+  own session—it never runs
+  `docker context use` or alters the Docker CLI default.
+- **SSH connections (unreleased source):** a saved connection is a Docker
+  Context (name + endpoint metadata in `~/.docker/contexts/`). Authentication
+  rides the existing OpenSSH setup—keys, agent and host verification; dockdock
+  stores no passwords or private keys.
+- **Compose on a server (in progress):** compose files live with the
+  project on the server, so remote edit and `docker compose` run **on the
+  server** through an SSH channel. Locally attached projects keep their local
+  behavior. Bind-mount paths always refer to the daemon's host filesystem.
+- **Every confirmation names its target:** actions display the active endpoint,
+  and switching servers clears cached state first.
+
+## Connections (unreleased source)
+
+The Connections manager adds session-scoped selection of existing Docker
+contexts, SSH connection creation and removal of unused context metadata.
+Open it with **F2** or **Connections** in the sidebar. Test before connecting;
+the selected endpoint stays visible and switching clears old resource state.
+It never runs `docker context use` or silently changes the Docker CLI default.
+
+**Add SSH** stores a name, hostname/SSH alias, optional user and port in a Docker
+context after explicit review. It does not store passwords or copy private keys.
+**Edit** changes the host, user and port after a default-Cancel review. The name
+is immutable in this version; switch away from an active connection before
+editing it. These are local Docker Context metadata changes, not edits to the
+server's SSH configuration.
+**Remove** has an OK/Cancel confirmation (Cancel by default), protects the default
+and active contexts, and removes local context metadata only—not SSH files,
+containers, volumes or server data. Removing a context also affects other tools
+and Docker CLI commands that use the same local configuration directory. Avoid
+editing/removing the same context concurrently from other tools: removal checks
+are not an atomic compare-and-delete transaction across Docker CLI processes.
+
+SSH authentication and host verification follow the existing OpenSSH setup;
+prepare keys/agent and verify the server outside the TUI. Captured requests are
+noninteractive and bounded. Contexts live in Docker's configuration directory
+(`~/.docker/contexts/` by default, or the selected `DOCKER_CONFIG` directory).
+No remembered-server auto-connect or credential store is added.
+
+**Remember Last Server** stores only the last successful SSH context's name and
+identity, in private `dockdock/last-connection.json` beside the project registry.
+An implicit Local/default launch may offer **Connect now? Yes / No**, default
+**No**. Test and failed connections do not update history; switching to Local
+clears it. Explicit CLI/environment endpoint choices suppress the offer, even
+when explicitly selecting `default`. Missing or changed context definitions do
+not authorize an automatic connection. Native Windows private-state persistence
+currently fails closed where the required ownership/privacy checks are
+unavailable; do not infer native support from cross-builds.
+
+For remote Compose, discovered server paths are not local-file authority.
+An explicit local association keeps local editing/Compose-CLI behavior. The
+separate, opt-in **Edit remote / Compose on server** flow is in progress and
+must not silently fall back to a local file with the same path. Save and apply
+remain separate approvals; bind-mount paths refer to the daemon's host.
+Multi-server concurrent dashboards and arbitrary remote-shell UI remain out of
+scope.
+
+### Compose on the SSH server
+
+For an existing discovered SSH project without a local source association,
+**Source** / `e` opens an explicit remote mode identifying the server and paths.
+Choose **Edit remote**, opt into preview, then Edit and Save. File operations use
+a fixed helper embedded in dockdock and sent over SSH; Compose contents are not
+downloaded into client-side transfer files. Save does not run Up, restart or
+rebuild. Choose **Up / Down / Start / Stop / Restart / Ps / Logs** separately and
+review the server, project, directory, ordered files and verb before approval.
+Lifecycle commands execute the server's `docker compose`, not the local Compose
+plugin. Explicit local associations keep the existing local-file workflow.
+
+Requirements and limits:
+
+- The client needs OpenSSH with keys/agent ready and the host key verified.
+  The server needs a POSIX-compatible shell, Docker Compose and **Python 3** with
+  isolated `-I -S` operation and the required POSIX directory-handle/no-follow,
+  nonblocking, replace and fsync APIs. dockdock installs no server package or
+  daemon; unavailable capabilities fail closed without an unsafe SFTP fallback.
+- Remote source paths are strict absolute ASCII paths, at most 512 bytes, with
+  at most 16 ordered files. Paths containing spaces, shell metacharacters,
+  traversal, symlinked components or nonregular/hardlinked files are refused.
+  Remote transfer is capped at 2 MiB per file and 3 MiB per request/response;
+  interactive editor text input retains the 256 KiB editor limit.
+- Save checks the opened version against current remote bytes and file identity,
+  preserves validated ownership/permissions and leaves no-op files inode-stable.
+  Changed saves verify an exclusively created stage before replacement and
+  retain a uniquely named `.dockdock-backup-*` on the server. Existing backup
+  names are not overwritten. Source and backup files may contain secrets.
+- A timeout/disconnect or failed readback may leave a publication outcome
+  uncertain. Keep the dirty buffer, reopen source and inspect server backups
+  before retrying. dockdock does not blindly delete/restore a target that a
+  concurrent writer may have changed. Interrupted stages/backups may require
+  manual inspection; compare-before-replace is not hostile-writer atomic CAS or
+  a crash-atomic multi-file transaction.
+- Bind-mount paths and relative Compose resources are interpreted on the server.
+  This is not remote directory browsing, arbitrary shell execution or deployment
+  of an undiscovered project. A project removed by Down may disappear from
+  discovery until recreated on the server.
+
 ## Workflows
 
 | Section | Operations |
@@ -129,7 +249,7 @@ Preview → **Edit** opens a multiline UTF-8 editor with display-only best-effor
 
 ### Source safety and local metadata
 
-- Existing source files must be local regular non-symlink UTF-8 files, at most **256 KiB**. Symlinked/unavailable paths need a materialized local copy. Save validates one YAML mapping document, not Compose semantics.
+- In local-file mode, existing source files must be local regular non-symlink UTF-8 files, at most **256 KiB**. Symlinked/unavailable paths need a materialized local copy. Local Save validates one YAML mapping document, not Compose semantics. The separate remote channel has the prerequisites and limits described above.
 - Reads/saves authorize the captured project, pinned endpoint, directory and **ordered file list** against fresh discovery or an explicit private binding. Merely displaying a daemon-label path does not authorize reading it.
 - Save preserves Unix permission bits, uses a private same-directory temporary file and atomic replacement, and rechecks fingerprint, file identity and source binding. Conflicts keep dirty text; no-op Save preserves the inode. This is not hostile-writer compare-and-swap. Ownership, ACLs and xattrs are not migrated; avoid concurrent replacement of source files/directories.
 - Explicit associations store only approved name/endpoint/path metadata, not YAML, `.env`, buffers or operation inputs. The file is `dockdock/projects.json` under `$XDG_CONFIG_HOME` or the OS user-config directory. Startup lookup is read-only; approved associations remain after Down. Private Unix `0600` validation is retained; Windows ACL/native persistence is unverified.

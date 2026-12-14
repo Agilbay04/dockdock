@@ -20,6 +20,7 @@ type hitRegion struct {
 	resource   docker.Resource
 	token      uint64
 	disabled   string
+	index      int
 }
 
 type clickMsg struct{ hit hitRegion }
@@ -27,17 +28,21 @@ type clickMsg struct{ hit hitRegion }
 type hoverMsg string
 
 type wheelMsg struct {
+	owner string
+	token uint64
 	delta int
 	pane  bool
 }
 
 type canvas struct {
-	w, h   int
-	cells  []canvasCell
-	styles []lipgloss.Style
-	hits   []hitRegion
-	hover  string
-	focus  string
+	wheelOwner string
+	token      uint64
+	w, h       int
+	cells      []canvasCell
+	styles     []lipgloss.Style
+	hits       []hitRegion
+	hover      string
+	focus      string
 }
 
 var (
@@ -100,6 +105,8 @@ func (c *canvas) region(x, y, w, h int, hit hitRegion) {
 
 func (c *canvas) view(pane bool) tea.View {
 	hits := append([]hitRegion{}, c.hits...)
+	token := c.token
+	owner := c.wheelOwner
 	v := tea.NewView(c.render())
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeAllMotion
@@ -110,7 +117,7 @@ func (c *canvas) view(pane bool) tea.View {
 			if mouse.Button == tea.MouseWheelUp {
 				delta = -1
 			}
-			return func() tea.Msg { return wheelMsg{delta: delta, pane: pane} }
+			return func() tea.Msg { return wheelMsg{owner: owner, token: token, delta: delta, pane: pane} }
 		}
 		var found *hitRegion
 		for i := len(hits) - 1; i >= 0; i-- {
@@ -168,6 +175,15 @@ func (m *Model) hasRenderedResource(r docker.Resource, s docker.Section) bool {
 }
 
 func (m *Model) mouseClick(h hitRegion) tea.Cmd {
+	if m.startup != nil {
+		return m.startupClick(h)
+	}
+	if m.remote != nil {
+		return m.remoteComposeClick(h)
+	}
+	if m.connections != nil {
+		return m.connectionsClick(h)
+	}
 	if m.source != nil {
 		return m.sourceClick(h)
 	}
@@ -290,6 +306,8 @@ func (m *Model) mouseClick(h hitRegion) tea.Cmd {
 		return m.refresh(m.section)
 	case h.id == "help":
 		return m.openPane("help")
+	case h.id == "connections":
+		return m.openConnections()
 	case h.id == "disk":
 		return m.openPane("disk")
 	case h.id == "pane-page-up":
@@ -333,7 +351,7 @@ func (m *Model) mouseClick(h hitRegion) tea.Cmd {
 
 func (m *Model) View() tea.View {
 	if m.width < 76 || m.height < 22 {
-		if m.source != nil || m.form != nil || m.menu || m.pendingOp != nil {
+		if m.connections != nil || m.source != nil || m.form != nil || m.menu || m.pendingOp != nil || m.startup != nil || m.remote != nil {
 			v := tea.NewView(strings.Join(wrap("Resize to at least 76×22 for forms/editor/confirmation. Esc cancels; dirty editor text is retained.", m.width)[:min(len(wrap("Resize to at least 76×22 for forms/editor/confirmation. Esc cancels; dirty editor text is retained.", m.width)), max(1, m.height))], "\n"))
 			v.AltScreen = true
 			return v
@@ -343,6 +361,8 @@ func (m *Model) View() tea.View {
 		return v
 	}
 	c := newCanvas(m.width, m.height)
+	c.token = m.modalID
+	c.wheelOwner = m.wheelOwner()
 	c.hover = m.hover
 	w, h := c.w, c.h
 	sidebar := 19
@@ -363,11 +383,15 @@ func (m *Model) View() tea.View {
 		style = warning
 	}
 	c.put(2, 1, 17, "◈ dockdock "+buildinfo.DisplayVersion, bright)
-	c.put(mainX, 1, mainW-18, "context · "+m.banner, slate)
+	endpointHeader := "context · " + m.banner
+	if m.transport != "" {
+		endpointHeader = m.transport + " · " + m.banner
+	}
+	c.put(mainX, 1, mainW-18, endpointHeader, slate)
 	c.put(w-18, 1, 17, state, style)
 	c.box(1, 3, sidebar-1, h-5, "WORKSPACE")
 	navStep := 3
-	if h < 24 {
+	if h <= 24 {
 		navStep = 2
 	}
 	for i, s := range visualSections {
@@ -382,6 +406,7 @@ func (m *Model) View() tea.View {
 		c.put(5, y+1, sidebar-6, fmt.Sprintf("%d loaded", len(m.rows[s])), muted.Background(st.GetBackground()))
 		c.region(2, y, sidebar-3, 2, hitRegion{id: "section", section: s, token: m.modalID})
 	}
+	c.button(2, h-6, "Connections", hitRegion{id: "connections", token: m.modalID, disabled: m.connectionEntryReason()})
 	c.button(2, h-5, "Help", hitRegion{id: "help", token: m.modalID})
 	c.button(2, h-4, "Disk Usage", hitRegion{id: "disk", token: m.modalID})
 	c.put(mainX, 3, mainW, m.section.String()+" / OPERATE", bright)
@@ -644,6 +669,15 @@ func (m *Model) View() tea.View {
 	}
 	if m.source != nil {
 		m.drawSource(c)
+	}
+	if m.connections != nil {
+		m.drawConnections(c)
+	}
+	if m.startup != nil {
+		m.drawStartupPrompt(c)
+	}
+	if m.remote != nil {
+		m.drawRemoteCompose(c)
 	}
 	return c.view(m.pane.mode != "")
 }

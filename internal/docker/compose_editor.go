@@ -18,15 +18,17 @@ import (
 const ComposeFileLimit = 256 * 1024
 
 type ComposeDocument struct {
-	New       bool // Unsaved, explicitly approved local Create draft; never live discovery.
-	creation  *Operation
-	Project   ComposeProject
-	Index     int
-	Path      string
-	Text      string
-	digest    [32]byte
-	identity  os.FileInfo
-	directory os.FileInfo
+	New           bool // Unsaved, explicitly approved local Create draft; never live discovery.
+	creation      *Operation
+	Project       ComposeProject
+	Index         int
+	Path          string
+	Text          string
+	digest        [32]byte
+	identity      os.FileInfo
+	directory     os.FileInfo
+	remoteVersion []byte // private remote file/directory version, never serialized
+	remoteCapture *remoteDocumentCapture
 }
 
 type ComposeFileBackend interface {
@@ -38,6 +40,12 @@ type ComposeFileBackend interface {
 // file paths using fresh Docker discovery or a private explicitly approved binding.
 // Registered is only a routing hint, never an authorization boolean.
 func (d Docker) validateComposeBinding(ctx context.Context, p ComposeProject) error {
+	return d.validateComposeSelection(ctx, p, true)
+}
+
+// Selecting an existing remote project for explicit Attach needs discovery, not
+// permission to read its daemon-supplied source paths.
+func (d Docker) validateComposeSelection(ctx context.Context, p ComposeProject, source bool) error {
 	if d.Endpoint.Context != "" && d.Exec == nil {
 		return fmt.Errorf("pinned Docker context unavailable")
 	}
@@ -51,6 +59,9 @@ func (d Docker) validateComposeBinding(ctx context.Context, p ComposeProject) er
 		return fmt.Errorf("Compose source mapping invalid; reopen Source or Attach existing files")
 	}
 	if !p.Registered {
+		if source && d.Endpoint.Remote() {
+			return fmt.Errorf("Remote Compose source requires an explicit local binding; Attach existing local files")
+		}
 		if d.Exec == nil {
 			return fmt.Errorf("Compose discovery unavailable; reopen Source")
 		}

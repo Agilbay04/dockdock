@@ -29,5 +29,5 @@ func actionBar(s docker.Section) string {
 	for _, b := range actionBindings(s) {
 		rows = append(rows, b.key+" "+b.label)
 	}
-	return strings.Join(rows, " · ") + " · a Actions · g Disk Usage · ? help"
+	return strings.Join(rows, " · ") + " · a Actions · F2 Connections · g Disk Usage · ? help"
 }

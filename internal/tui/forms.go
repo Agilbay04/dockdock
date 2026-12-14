@@ -287,6 +287,7 @@ func (m *Model) submitOperation(click bool) tea.Cmd {
 
 func (m *Model) runOperation(o docker.Operation) tea.Cmd {
 	backend := m.backend.(docker.OperationBackend)
+	creator, canCreate := m.backend.(docker.ComposeCreateBackend)
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.opCancel = cancel
 	m.opGeneration++
@@ -300,8 +301,7 @@ func (m *Model) runOperation(o docker.Operation) tea.Cmd {
 	}
 	return func() tea.Msg {
 		if o.Draft.Kind == "compose.create" {
-			creator, ok := m.backend.(docker.ComposeCreateBackend)
-			if !ok {
+			if !canCreate {
 				return operationMsg{operation: o, generation: gen, err: fmt.Errorf("Create editor backend unavailable")}
 			}
 			doc, err := creator.CreateComposeDraft(ctx, o)
@@ -368,8 +368,13 @@ func (m *Model) drawForm(c *canvas) {
 		c.region(px+2, y, pw-4, 2, hitRegion{id: fmt.Sprintf("field:%d", i), token: m.modalID})
 	}
 	hint := ""
+	if m.transport == "SSH" && (f.spec.kind == "compose.local.attach" || f.spec.kind == "compose.create") {
+		hint = "Local files only; bind-mount paths are on the server.\nAssociation is local; no remote file editor or implicit reads."
+	}
 	if f.focus < len(f.spec.fields) {
-		hint = f.spec.fields[f.focus].hint
+		if hint == "" {
+			hint = f.spec.fields[f.focus].hint
+		}
 	}
 	for i, line := range strings.Split(hint, "\n") {
 		if i >= 3 {

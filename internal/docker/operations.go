@@ -390,12 +390,7 @@ func (d Docker) validateOperation(ctx context.Context, o Operation) error {
 	if err := d.verify(ctx); err != nil {
 		return err
 	}
-	if o.Project != nil && o.Draft.Kind != "compose.create" && o.Draft.Kind != "compose.unregister" {
-		directory, err := localDirectory(o.Project.Directory)
-		if err != nil || directory != o.Project.Directory {
-			return fmt.Errorf("Compose project directory changed/unavailable or symlink; review again")
-		}
-	}
+
 	if o.Project != nil && o.Draft.Kind != "compose.unregister" && o.Draft.Kind != "compose.create" && o.Draft.Kind != "compose.register" && o.Draft.Kind != "compose.local.attach" {
 		captured := o.Project
 		if o.Draft.Kind == "compose.attach" {
@@ -404,13 +399,21 @@ func (d Docker) validateOperation(ctx context.Context, o Operation) error {
 		if captured == nil {
 			return fmt.Errorf("missing captured source mapping")
 		}
-		if err := d.validateComposeBinding(ctx, *captured); err != nil {
+		if err := d.validateComposeSelection(ctx, *captured, o.Draft.Kind != "compose.attach"); err != nil {
 			return err
 		}
 	}
 	if o.Draft.Kind == "compose.local.attach" || o.Draft.Kind == "compose.create" {
 		if err := d.requireUnusedComposeName(ctx, o.Project.Name); err != nil {
 			return err
+		}
+	}
+	// Source authority must precede even pathname availability checks on remote
+	// projects. Explicit Attach/Create inputs have their own approved capability.
+	if o.Project != nil && o.Draft.Kind != "compose.create" && o.Draft.Kind != "compose.unregister" {
+		directory, err := localDirectory(o.Project.Directory)
+		if err != nil || directory != o.Project.Directory {
+			return fmt.Errorf("Compose project directory changed/unavailable or symlink; review again")
 		}
 	}
 	for _, s := range o.Sources {

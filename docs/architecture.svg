@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 720" role="img" aria-label="dockdock execution and connection paths">
+  <title>dockdock — how it works</title>
+  <defs>
+    <marker id="arrowSlate" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#94a3b8"/></marker>
+    <marker id="arrowCyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee"/></marker>
+    <marker id="arrowEmerald" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399"/></marker>
+    <marker id="arrowRose" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb7185"/></marker>
+    <marker id="arrowAmber" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fbbf24"/></marker>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+    </pattern>
+    <style>
+      .n { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; fill: #ffffff; font-size: 12px; font-weight: 600; }
+      .s { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; fill: #94a3b8; font-size: 9px; }
+      .t { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; fill: #94a3b8; font-size: 8px; }
+      .a { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; fill: #94a3b8; font-size: 9px; }
+    </style>
+  </defs>
+
+  <rect width="1160" height="720" fill="#020617"/>
+  <rect width="1160" height="720" fill="url(#grid)"/>
+
+  <text x="40" y="46" class="n" font-size="15">dockdock — how it works</text>
+  <text x="40" y="64" class="s">Request paths: local daemon, or a remote server over SSH. The SSH and remote-Compose paths are unreleased source.</text>
+
+  <!-- arrows first so they render behind component boxes -->
+  <line x1="242" y1="335" x2="314" y2="335" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowCyan)"/>
+  <text x="278" y="327" class="a">argv only</text>
+
+  <path d="M 502 315 L 592 168" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowEmerald)"/>
+  <text x="549" y="228" class="a">local socket</text>
+
+  <path d="M 502 358 L 614 388" fill="none" stroke="#34d399" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#arrowEmerald)"/>
+  <text x="535" y="402" class="a">Docker API over SSH</text>
+
+  <path d="M 322 152 L 250 274" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#arrowSlate)"/>
+  <text x="292" y="198" class="a">saved connections</text>
+
+  <line x1="410" y1="468" x2="410" y2="381" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="5,5" marker-end="url(#arrowRose)"/>
+  <text x="418" y="428" class="a">auth</text>
+
+  <path d="M 502 512 L 612 432" fill="none" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="5,5" marker-end="url(#arrowRose)"/>
+  <text x="542" y="462" class="a">SSH key / agent</text>
+
+  <path d="M 130 392 L 130 646 Q 130 662 148 662 L 700 662 Q 722 662 722 642 L 722 558" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="7,4" marker-end="url(#arrowAmber)"/>
+  <text x="420" y="652" class="t" fill="#fbbf24">remote Compose channel — read/edit files and run docker compose on the server</text>
+
+  <!-- remote server boundary -->
+  <rect x="580" y="280" width="540" height="340" rx="12" fill="rgba(251,191,36,0.05)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="8,4"/>
+  <text x="592" y="302" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#fbbf24" font-size="10" font-weight="600">REMOTE SERVER — reached through your own OpenSSH configuration</text>
+
+  <!-- dockdock TUI -->
+  <rect x="40" y="280" width="200" height="110" rx="6" fill="#0f172a"/>
+  <rect x="40" y="280" width="200" height="110" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+  <text x="140" y="312" class="n" text-anchor="middle">dockdock TUI</text>
+  <text x="140" y="332" class="s" text-anchor="middle">terminal dashboard</text>
+  <text x="140" y="347" class="s" text-anchor="middle">mouse + keyboard</text>
+  <text x="140" y="362" class="s" text-anchor="middle">one Go binary — no daemon</text>
+  <text x="140" y="380" class="t" fill="#22d3ee" text-anchor="middle">F2 = Connections manager</text>
+
+  <!-- Docker CLI -->
+  <rect x="320" y="295" width="180" height="80" rx="6" fill="#0f172a"/>
+  <rect x="320" y="295" width="180" height="80" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+  <text x="410" y="325" class="n" text-anchor="middle">Docker CLI</text>
+  <text x="410" y="345" class="s" text-anchor="middle">direct argv — no SDK</text>
+  <text x="410" y="360" class="s" text-anchor="middle">no local shell</text>
+
+  <!-- local engine -->
+  <rect x="600" y="120" width="190" height="70" rx="6" fill="#0f172a"/>
+  <rect x="600" y="120" width="190" height="70" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+  <text x="695" y="148" class="n" text-anchor="middle">Local Docker Engine</text>
+  <text x="695" y="168" class="s" text-anchor="middle">Unix socket / named pipe</text>
+
+  <!-- remote engine -->
+  <rect x="620" y="350" width="210" height="80" rx="6" fill="#0f172a"/>
+  <rect x="620" y="350" width="210" height="80" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+  <text x="725" y="382" class="n" text-anchor="middle">Remote Docker Engine</text>
+  <text x="725" y="400" class="s" text-anchor="middle">Docker API endpoint</text>
+  <text x="725" y="415" class="t" text-anchor="middle">containers • images • volumes</text>
+
+  <!-- compose on server -->
+  <rect x="620" y="460" width="210" height="95" rx="6" fill="#0f172a"/>
+  <rect x="620" y="460" width="210" height="95" rx="6" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+  <text x="725" y="492" class="n" text-anchor="middle">Compose on server</text>
+  <text x="725" y="510" class="s" text-anchor="middle">compose files live here</text>
+  <text x="725" y="525" class="s" text-anchor="middle">docker compose runs here</text>
+  <text x="725" y="540" class="t" fill="#fbbf24" text-anchor="middle">file I/O: POSIX Python 3</text>
+
+  <!-- OpenSSH -->
+  <rect x="320" y="470" width="180" height="90" rx="6" fill="#0f172a"/>
+  <rect x="320" y="470" width="180" height="90" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+  <text x="410" y="502" class="n" text-anchor="middle">OpenSSH</text>
+  <text x="410" y="522" class="s" text-anchor="middle">keys • agent • known_hosts</text>
+  <text x="410" y="537" class="t" text-anchor="middle">passwords are never stored</text>
+  <text x="410" y="552" class="t" text-anchor="middle">host policy from SSH config</text>
+
+  <!-- context metadata -->
+  <rect x="320" y="90" width="180" height="80" rx="6" fill="#0f172a"/>
+  <rect x="320" y="90" width="180" height="80" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="410" y="122" class="n" text-anchor="middle">~/.docker/contexts</text>
+  <text x="410" y="142" class="t" text-anchor="middle">SSH name + endpoint metadata</text>
+  <text x="410" y="157" class="t" text-anchor="middle">no dockdock SSH secret store</text>
+
+  <!-- legend -->
+  <text x="850" y="92" class="n" font-size="10">Legend</text>
+  <rect x="850" y="102" width="16" height="10" rx="2" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1"/>
+  <text x="872" y="110" class="t">TUI (frontend)</text>
+  <rect x="850" y="118" width="16" height="10" rx="2" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1"/>
+  <text x="872" y="126" class="t">Docker CLI / tooling</text>
+  <rect x="850" y="134" width="16" height="10" rx="2" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1"/>
+  <text x="872" y="142" class="t">Docker engines</text>
+  <rect x="850" y="150" width="16" height="10" rx="2" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1"/>
+  <text x="872" y="158" class="t">remote service</text>
+  <rect x="850" y="166" width="16" height="10" rx="2" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1"/>
+  <text x="872" y="174" class="t">SSH / auth</text>
+  <line x1="850" y1="186" x2="866" y2="186" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="872" y="189" class="t">local path</text>
+  <line x1="850" y1="202" x2="866" y2="202" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,3"/>
+  <text x="872" y="205" class="t">over SSH</text>
+
+  <text x="40" y="698" class="t" fill="#64748b">One active endpoint per session • dockdock stores no passwords or private keys • every confirmation names the target server • remote Compose runs where its files live</text>
+</svg>

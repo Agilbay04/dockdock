@@ -3,6 +3,7 @@ package docker
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -15,12 +16,28 @@ type Executor interface {
 
 // Endpoint has no public JSON representation; only Banner may be rendered.
 type Endpoint struct {
-	Context     string
-	Host        string
-	fingerprint [32]byte
+	Context          string
+	Host             string
+	fingerprint      [32]byte
+	transport        string // Private: preserve named-context Identity/registry namespace.
+	address          string
+	executionAddress string // Set only by Connect after validating Local/SSH metadata.
+	implicitDefault  bool   // Only ResolveEndpoint may authorize the startup offer.
+}
+
+// Remote fails closed for unknown transports. Only local sockets are local.
+func (e Endpoint) Remote() bool {
+	if e.Context != "" {
+		return e.transport != "Local"
+	}
+	kind, _, _ := endpointAddress(e.Host)
+	return kind != "Local"
 }
 
 func (e Endpoint) Args() []string {
+	if e.executionAddress != "" {
+		return []string{"--host", e.executionAddress}
+	}
 	if e.Context != "" {
 		return []string{"--context", e.Context}
 	}
@@ -75,13 +92,27 @@ func ResolveEndpoint(ctx context.Context, r Executor, explicit string, env []str
 		return e, err
 	}
 	e.fingerprint = sha256.Sum256(b)
+	var rows []struct {
+		Endpoints struct{ Docker struct{ Host string } }
+	}
+	if json.Unmarshal(b, &rows) == nil && len(rows) == 1 {
+		e.transport, e.address, _ = endpointAddress(rows[0].Endpoints.Docker.Host)
+	}
+	e.implicitDefault = explicit == "" && values["DOCKER_CONTEXT"] == "" && values["DOCKER_HOST"] == "" && e.Context == "default" && e.transport == "Local"
 	return e, nil
 }
+
+// ShouldOfferLastConnection preserves launch intent even for explicit default.
+// Endpoint literals and session-created endpoints are not implicit launches.
+func (d Docker) ShouldOfferLastConnection() bool { return d.Endpoint.implicitDefault }
 
 type Docker struct {
 	Exec     Executor
 	Endpoint Endpoint
 	Store    *Registry
+	// Test seams for the remote OpenSSH channel; nil selects the real sftp/ssh.
+	remoteTransfer Executor
+	remoteExec     Executor
 }
 
 func (d Docker) verify(ctx context.Context) error {

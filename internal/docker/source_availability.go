@@ -5,7 +5,15 @@ import (
 	"path/filepath"
 )
 
+// RemoteUnbound reports a remote-daemon project without explicit local files:
+// the only case where the explicit remote Compose channel may be offered.
+// Explicitly attached (bound) projects keep their local-CLI behavior.
+func RemoteUnbound(p ComposeProject) bool { return p.remote && !p.localBound }
+
 func SourceAvailability(p ComposeProject, index int) string {
+	if p.remote && !p.localBound {
+		return "Remote daemon paths are not local source authority. Attach existing local files; remote files are not copied."
+	}
 	if index < 0 || index >= len(p.Files) {
 		return "Source path unavailable: Docker supplied no files. Attach existing local files."
 	}

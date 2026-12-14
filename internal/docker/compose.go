@@ -26,6 +26,9 @@ func (d Docker) registry() (*Registry, error) {
 }
 
 func projectAvailable(p ComposeProject) bool {
+	if p.remote && !p.localBound {
+		return false
+	}
 	if validateProjectMetadata(p) != nil {
 		return false
 	}
@@ -140,6 +143,8 @@ func (d Docker) composeProjects(ctx context.Context) ([]Resource, error) {
 	rows := []Resource{}
 	for n, p := range projects {
 		p := p
+		p.remote = d.Endpoint.Remote()
+		p.localBound = p.Registered
 		p.Files = append([]string{}, p.Files...)
 		summary := "discovered · " + p.Directory
 		if p.Registered {

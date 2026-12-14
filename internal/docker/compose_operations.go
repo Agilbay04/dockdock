@@ -35,7 +35,7 @@ func (d Docker) prepareCompose(ctx context.Context, draft Draft) (Operation, err
 		if draft.Resource.Project == nil || draft.Resource.Kind != Compose || draft.Resource.Name != draft.Resource.Project.Name || draft.Resource.Target != draft.Resource.Project.Name {
 			return o, fmt.Errorf("select an existing unchanged Compose project")
 		}
-		if err := d.validateComposeBinding(ctx, *draft.Resource.Project); err != nil {
+		if err := d.validateComposeSelection(ctx, *draft.Resource.Project, false); err != nil {
 			return o, err
 		}
 		v["name"] = draft.Resource.Project.Name

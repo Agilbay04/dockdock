@@ -46,6 +46,9 @@ class DisplayVersionTests(unittest.TestCase):
             version = source / "internal/buildinfo/version.go"
             version.parent.mkdir(parents=True)
             version.write_text('package buildinfo\nconst Version = "1.0.0"\nconst DisplayVersion = "v" + Version\n')
+            helper = source / "internal/docker/remote_helper.py"
+            helper.parent.mkdir(parents=True)
+            helper.write_bytes(b"# neutral embedded helper fixture\n")
             def build_fixture(command, **kwargs):
                 if command[1] != "build":
                     return real_run(command, **kwargs)
@@ -62,6 +65,10 @@ class DisplayVersionTests(unittest.TestCase):
             expected = {f"dockdock_v1.0.0_{system}_{arch}" + (".zip" if system == "windows" else ".tar.gz")
                         for system in ("linux", "darwin", "windows") for arch in ("amd64", "arm64")}
             self.assertEqual(manifest["version"], "1.0.0")
+            self.assertIn("internal/docker/remote_helper.py", manifest["source_files"],
+                          "embedded server helper must participate in build fingerprints")
+            self.assertEqual(manifest["source_files"]["internal/docker/remote_helper.py"],
+                             self.release.sha256(helper))
             self.assertEqual({item["file"] for item in manifest["artifacts"]}, expected)
             self.assertEqual({path.name for path in out.iterdir()}, expected | {"SHA256SUMS", "manifest.json"})
             for item in manifest["artifacts"]:

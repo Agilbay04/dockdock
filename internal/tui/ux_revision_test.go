@@ -385,12 +385,12 @@ func TestHelpWheelClampsAndCanImmediatelyReverse(t *testing.T) {
 	m := uxModel()
 	m.height = 24
 	key(m, "?")
-	m.Update(wheelMsg{delta: 1000, pane: true})
+	m.Update(wheelMsg{token: m.modalID, owner: m.wheelOwner(), delta: 1000, pane: true})
 	end := max(0, len(m.paneLines())-m.paneCapacity())
 	if m.pane.offset != end {
 		t.Fatal("wheel overscroll leaves invisible offset", m.pane.offset, end)
 	}
-	m.Update(wheelMsg{delta: -1, pane: true})
+	m.Update(wheelMsg{token: m.modalID, owner: m.wheelOwner(), delta: -1, pane: true})
 	if m.pane.offset != end-1 {
 		t.Fatal("wheel cannot immediately reverse")
 	}

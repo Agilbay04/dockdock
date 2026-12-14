@@ -25,6 +25,8 @@ type ComposeProject struct {
 	Files      []string `json:"files"`
 	Endpoint   string   `json:"endpoint"`
 	Registered bool     `json:"-"`
+	remote     bool     // Display hint only; source authority always revalidated privately.
+	localBound bool
 }
 
 type registryDocument struct {

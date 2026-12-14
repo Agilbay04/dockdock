@@ -33,7 +33,7 @@ func (m *Model) helpText() string {
 	for _, b := range actionBindings(m.section) {
 		lines = append(lines, fmt.Sprintf("  %-12s %s", b.key, b.label))
 	}
-	lines = append(lines, "  a            All Actions (mouse or keyboard)", "  g            Disk Usage (read-only; r refreshes)", "", "NAVIGATION")
+	lines = append(lines, "  a            All Actions (mouse or keyboard)", "  F2           Connections (session-only endpoint)", "  g            Disk Usage (read-only; r refreshes)", "", "NAVIGATION")
 	for _, s := range visualSections {
 		lines = append(lines, fmt.Sprintf("  %-12d %s", visualNumber(s), s))
 	}

@@ -109,7 +109,9 @@ def main():
     env = dict(os.environ, CGO_ENABLED="0", GOENV="off", GOWORK="off", GOFLAGS="", GOPROXY="off", GOSUMDB="off", GOEXPERIMENT="", GOTOOLCHAIN="local")
     toolchain = subprocess.check_output([args.go, "version"], env=env, text=True).strip()
     def fingerprint():
-        files = sorted(p for p in source.rglob("*") if p.is_file() and (p.suffix == ".go" or p.name in ("go.mod", "go.sum")) and not any(part in (".git", "bin", "dist", "vendor") for part in p.relative_to(source).parts))
+        # The Python program is embedded into the binary by remote_helper.go.
+        # It is a build input, not merely a separately shipped tooling script.
+        files = sorted(p for p in source.rglob("*") if p.is_file() and (p.suffix == ".go" or p.name in ("go.mod", "go.sum") or p.relative_to(source).as_posix() == "internal/docker/remote_helper.py") and not any(part in (".git", "bin", "dist", "vendor") for part in p.relative_to(source).parts))
         return {p.relative_to(source).as_posix(): sha256(p) for p in files}
     before = fingerprint()
     with tempfile.TemporaryDirectory(prefix=".dockdock-release-", dir=out.parent) as scratch:

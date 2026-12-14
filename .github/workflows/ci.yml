@@ -66,6 +66,13 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: go mod verify
+      # Native unit tests on Windows. This executes LastStore fail-closed and
+      # process-session paths for real, but it is not Docker/TUI PTY
+      # certification (the runner has no Linux Docker daemon/terminal harness).
+      - name: Native Go tests and vet
+        run: |
+          go test -count=1 ./...
+          go vet ./...
       - name: Native build
         run: go build -trimpath -o "$env:RUNNER_TEMP\dockdock.exe" ./cmd/dockdock
       - name: Native PowerShell installer smoke (no persistent PATH)

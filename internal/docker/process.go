@@ -5,8 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"regexp"
+	"strings"
 	"time"
 
 	"dockdock/internal/safetext"
@@ -66,6 +68,19 @@ func (p Process) Run(parent context.Context, args ...string) ([]byte, error) {
 }
 
 func (p Process) RunBounded(parent context.Context, byteLimit int, combined bool, args ...string) ([]byte, error) {
+	return p.runInput(parent, nil, byteLimit, combined, args...)
+}
+
+// RunInput uses the same bounded capture, session isolation and cancellation
+// policy as Run. Source contents stay in memory, never in a transfer file.
+func (p Process) RunInput(parent context.Context, input []byte, args ...string) ([]byte, error) {
+	if len(input) > remoteWireLimit {
+		return nil, ErrOutputLimit
+	}
+	return p.runInput(parent, input, p.Limit, false, args...)
+}
+
+func (p Process) runInput(parent context.Context, input []byte, byteLimit int, combined bool, args ...string) ([]byte, error) {
 	timeout := p.Timeout
 	if timeout <= 0 {
 		timeout = 15 * time.Second
@@ -77,7 +92,21 @@ func (p Process) RunBounded(parent context.Context, byteLimit int, combined bool
 	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, p.Path, args...)
-	cmd.Env = p.Env
+	cmd.Stdin = bytes.NewReader(input)
+	// Captured requests must never prompt through askpass or /dev/tty. Keep
+	// agent/key configuration intact; interactive handoff uses a separate path.
+	env := p.Env
+	if env == nil {
+		env = os.Environ()
+	}
+	cmd.Env = make([]string, 0, len(env)+1)
+	for _, entry := range env {
+		if !strings.HasPrefix(entry, "SSH_ASKPASS_REQUIRE=") {
+			cmd.Env = append(cmd.Env, entry)
+		}
+	}
+	cmd.Env = append(cmd.Env, "SSH_ASKPASS_REQUIRE=never")
+	configureCapturedProcess(cmd)
 	cmd.WaitDelay = 200 * time.Millisecond
 	out := &boundedBuffer{limit: limit}
 	stderr := &boundedBuffer{limit: min(limit, 32*1024)}

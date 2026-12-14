@@ -1,13 +1,16 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"dockdock/internal/docker"
+	"dockdock/internal/safetext"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/clipperhouse/uax29/v2/graphemes"
@@ -18,6 +21,9 @@ type composeEditor struct {
 	project                                              docker.ComposeProject
 	index                                                int
 	picker, preview, loading, saving, discard, discardOK bool
+	server                                               string // captured server label, never taken from a later session
+	serverIdentity                                       string
+	remote                                               bool // explicit remote mode: fetch/save over the pinned SSH target
 	doc                                                  *docker.ComposeDocument
 	text                                                 string
 	cursor, focus, offset                                int // focus: text, Save/Edit, Cancel
@@ -26,9 +32,20 @@ type composeEditor struct {
 	yamlLines                                            []yamlLine
 }
 
+func (e *composeEditor) sourceAvailability() string {
+	if !e.remote {
+		return docker.SourceAvailability(e.project, e.index)
+	}
+	if e.index < 0 || e.index >= len(e.project.Files) {
+		return "No remote file selected"
+	}
+	return "REMOTE · server " + e.server + " · Remote path: " + safetext.OneLine(e.project.Files[e.index]) + " · Preview fetches over SSH; Save writes only this remote file."
+}
+
 func (e *composeEditor) dirty() bool { return e.doc != nil && (e.doc.New || e.text != e.doc.Text) }
 
 type sourceMsg struct {
+	remote     bool // actual backend channel used, never inferred from file paths
 	generation uint64
 	doc        *docker.ComposeDocument
 	err        error
@@ -44,16 +61,28 @@ func (m *Model) openSource() tea.Cmd {
 		m.status = "Select an existing Compose project before Source"
 		return nil
 	}
-	if _, ok := m.backend.(docker.ComposeFileBackend); !ok {
+	if _, ok := m.backend.(docker.ComposeFileBackend); !ok && !m.remoteComposeCandidate(*r.Project) {
 		m.status = "Local Compose file backend unavailable"
 		return nil
 	}
 	p := *r.Project
 	p.Files = append([]string{}, p.Files...)
+	m.invalidateStartupProbe()
 	m.filtering = false
 	m.menu = false
 	m.closePane()
 	m.modalID++
+	if m.remoteComposeCandidate(p) {
+		// Explicit remote mode for SSH-endpoint projects without local
+		// binding; never a silent fallback for local-authoritative sources.
+		if _, ok := m.backend.(remoteComposeProvider); !ok {
+			m.status = "Remote Compose backend unavailable"
+			return nil
+		}
+		m.sourceGeneration++
+		m.remote = &remoteComposeState{resource: r, project: p}
+		return nil
+	}
 	m.sourceGeneration++
 	m.source = &composeEditor{resource: r, project: p, picker: true, preview: true}
 	return nil
@@ -76,8 +105,23 @@ func (m *Model) requestSourceClose() {
 	m.closeSource()
 }
 
+func (m *Model) remoteSourceCurrent() bool {
+	e := m.source
+	if e == nil {
+		return false
+	}
+	if !e.remote {
+		return true
+	}
+	provider, ok := m.backend.(connectionProvider)
+	return ok && m.endpoint == e.project.Endpoint && provider.ActiveConnection().Identity == e.serverIdentity && provider.ActiveConnection().Kind == "SSH"
+}
 func (m *Model) loadSource() tea.Cmd {
 	e := m.source
+	if !m.remoteSourceCurrent() {
+		e.err = "REMOTE server " + e.server + ": endpoint changed; cancel and reopen"
+		return nil
+	}
 	if e.loading || e.saving {
 		return nil
 	}
@@ -89,17 +133,36 @@ func (m *Model) loadSource() tea.Cmd {
 	e.err = ""
 	m.sourceGeneration++
 	generation := m.sourceGeneration
-	backend := m.backend.(docker.ComposeFileBackend)
+	backend, _ := m.backend.(docker.ComposeFileBackend)
+	remote, hasRemote := m.backend.(remoteComposeProvider)
+	isRemote := e.remote
 	p, index := e.project, e.index
 	ctx := m.ctx
 	return func() tea.Msg {
-		doc, err := backend.OpenComposeFile(ctx, p, index)
-		return sourceMsg{generation: generation, doc: doc, err: err}
+		var doc *docker.ComposeDocument
+		var err error
+		switch {
+		case isRemote && hasRemote:
+			doc, err = remote.RemoteComposeOpen(ctx, p, index)
+		case isRemote:
+			err = errRemoteUnavailable
+		case backend != nil:
+			doc, err = backend.OpenComposeFile(ctx, p, index)
+		default:
+			err = errRemoteUnavailable
+		}
+		return sourceMsg{generation: generation, remote: isRemote, doc: doc, err: err}
 	}
 }
 
+var errRemoteUnavailable = errors.New("requested Compose file backend unavailable")
+
 func (m *Model) saveSource() tea.Cmd {
 	e := m.source
+	if !m.remoteSourceCurrent() {
+		e.err = "REMOTE server " + e.server + ": endpoint changed; dirty text retained"
+		return nil
+	}
 	if m.width < 76 || m.height < 22 {
 		e.err = "Resize to show complete editor before Save"
 		return nil
@@ -115,11 +178,24 @@ func (m *Model) saveSource() tea.Cmd {
 	e.err = ""
 	m.sourceGeneration++
 	generation := m.sourceGeneration
-	backend := m.backend.(docker.ComposeFileBackend)
-	doc, text, ctx := *e.doc, e.text, m.ctx
+	backend, _ := m.backend.(docker.ComposeFileBackend)
+	remote, hasRemote := m.backend.(remoteComposeProvider)
+	isRemote := e.remote
+	captured, text, ctx := *e.doc, e.text, m.ctx
 	return func() tea.Msg {
-		doc, err := backend.SaveComposeFile(ctx, doc, text)
-		return sourceMsg{generation: generation, doc: doc, err: err, save: true}
+		var doc *docker.ComposeDocument
+		var err error
+		switch {
+		case isRemote && hasRemote:
+			doc, err = remote.RemoteComposeSave(ctx, captured, text)
+		case isRemote:
+			err = errRemoteUnavailable
+		case backend != nil:
+			doc, err = backend.SaveComposeFile(ctx, captured, text)
+		default:
+			err = errRemoteUnavailable
+		}
+		return sourceMsg{generation: generation, remote: isRemote, doc: doc, err: err, save: true}
 	}
 }
 
@@ -130,9 +206,31 @@ func (m *Model) sourceResult(msg sourceMsg) {
 	}
 	e.loading = false
 	e.saving = false
+	if msg.remote != e.remote {
+		e.err = "Compose source mode changed; text retained, cancel and reopen"
+		return
+	}
+	if !m.remoteSourceCurrent() {
+		e.err = "REMOTE server " + e.server + ": endpoint changed; text retained, cancel and reopen"
+		return
+	}
 	if msg.err != nil {
 		e.err = docker.CleanError(msg.err.Error())
+		if e.remote {
+			e.err = "REMOTE server " + e.server + ": " + e.err
+		}
 		return
+	}
+	if msg.doc == nil {
+		e.err = "Compose file result unavailable; text retained"
+		return
+	}
+	if e.remote {
+		p, d := e.project, msg.doc
+		if d.New || d.Index != e.index || e.index < 0 || e.index >= len(p.Files) || d.Path != p.Files[e.index] || d.Project.Name != p.Name || d.Project.Endpoint != p.Endpoint || d.Project.Directory != p.Directory || !slices.Equal(d.Project.Files, p.Files) {
+			e.err = "REMOTE server " + e.server + ": file identity changed; text retained, cancel and reopen"
+			return
+		}
 	}
 	wasNew := e.doc != nil && e.doc.New
 	e.doc = msg.doc
@@ -150,6 +248,9 @@ func (m *Model) sourceResult(msg sourceMsg) {
 	m.modalID++
 	if msg.save {
 		m.status = "Saved explicit local Compose file; no Docker mutation was run"
+		if e.remote {
+			m.status = "Saved REMOTE Compose file on server " + e.server + ": " + safetext.OneLine(e.doc.Path) + "; no Up/restart/build was run"
+		}
 	} else {
 		e.cursor = 0
 		e.offset = 0
@@ -301,7 +402,7 @@ func (m *Model) sourceKey(k, text string) tea.Cmd {
 		return nil
 	}
 	if e.picker {
-		pathLines := wrap(docker.SourceAvailability(e.project, e.index), max(1, m.width-10))
+		pathLines := wrap(e.sourceAvailability(), max(1, m.width-10))
 		switch k {
 		case "up", "k":
 			e.index = max(0, e.index-1)
@@ -491,9 +592,16 @@ func (m *Model) drawSource(c *canvas) {
 			title += " · UNSAVED"
 		}
 	}
+	if e.remote {
+		title = "REMOTE · server " + e.server + " · " + title
+	}
 	c.box(px, py, pw, ph, title)
 	if e.picker {
-		c.put(px+2, py+1, pw-4, "Ordered local files · Preview may reveal secrets · a Attach existing · Tab buttons", warning)
+		hint := "Ordered local files · Preview may reveal secrets · a Attach existing · Tab buttons"
+		if e.remote {
+			hint = "Ordered remote files · server " + e.server + " · Preview may reveal secrets"
+		}
+		c.put(px+2, py+1, pw-4, hint, warning)
 		capacity := max(1, ph-11)
 		start := max(0, e.index-capacity+1)
 		for i := start; i < len(e.project.Files) && i < start+capacity; i++ {
@@ -508,14 +616,17 @@ func (m *Model) drawSource(c *canvas) {
 		c.focus = []string{"source-preview", "source-attach", "source-cancel"}[e.focus]
 		c.button(px+2, py+ph-2, "Preview", hitRegion{id: "source-preview", token: m.modalID})
 		c.button(px+18, py+ph-2, "Attach existing", hitRegion{id: "source-attach", token: m.modalID})
-		reason := wrap(docker.SourceAvailability(e.project, e.index), pw-4)
+		reason := wrap(e.sourceAvailability(), pw-4)
 		startPath := min(e.offset, max(0, len(reason)-2))
 		c.put(px+2, py+ph-7, pw-4, fmt.Sprintf("Focused: %s · %d/%d · Path PgUp/PgDn %d/%d", []string{"Preview", "Attach existing", "Cancel"}[e.focus], e.index+1, len(e.project.Files), startPath+1, len(reason)), bright)
 		for i := startPath; i < len(reason) && i < startPath+2; i++ {
 			c.put(px+2, py+ph-6+i-startPath, pw-4, reason[i], warning)
 		}
 	} else {
-		c.put(px+2, py+1, pw-4, e.doc.Path, muted)
+		c.put(px+2, py+1, pw-4, safetext.OneLine(e.doc.Path), muted)
+		if e.remote {
+			c.put(px+2, py+2, pw-4, "REMOTE · server "+e.server+" · Save only; no Up/restart/build", warning)
+		}
 		if e.doc.New {
 			c.put(px+2, py+2, pw-4, "DRAFT: Nothing written until Save; discard leaves nothing", warning)
 		}
@@ -573,9 +684,15 @@ func (m *Model) drawSource(c *canvas) {
 	status := e.err
 	if e.loading {
 		status = "Reading bounded local file…"
+		if e.remote {
+			status = "Reading bounded REMOTE file on server " + e.server + "…"
+		}
 	}
 	if e.saving {
 		status = "Saving local file… (does not run Up/restart/build)"
+		if e.remote {
+			status = "Saving REMOTE file on server " + e.server + "… (no Up/restart/build)"
+		}
 	}
 	for i, line := range wrap(status, pw-4) {
 		if i >= 2 {
@@ -591,7 +708,12 @@ func (m *Model) drawSource(c *canvas) {
 			c.put(dx, y, dw, "", slate)
 		}
 		c.box(dx, dy, dw, 8, "DISCARD UNSAVED TEXT?")
-		c.put(dx+2, dy+2, dw-4, "Discard unsaved editor text for "+e.project.Name+"?", warning)
+		question := "Discard unsaved editor text for " + e.project.Name + "?"
+		if e.remote {
+			question = "Discard REMOTE text · server " + e.server + "?"
+			c.put(dx+2, dy+4, dw-4, safetext.OneLine(e.doc.Path), warning)
+		}
+		c.put(dx+2, dy+2, dw-4, question, warning)
 		choice := "Cancel"
 		if e.discardOK {
 			choice = "OK"

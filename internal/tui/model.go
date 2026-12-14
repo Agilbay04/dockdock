@@ -31,8 +31,9 @@ type refreshMsg struct {
 type tickMsg time.Time
 
 type actionMsg struct {
-	action docker.Action
-	err    error
+	generation uint64
+	action     docker.Action
+	err        error
 }
 
 func (m *Model) ask(verb string) {
@@ -91,51 +92,74 @@ func (m *Model) confirmKey(msg tea.KeyPressMsg) tea.Cmd {
 		m.busy = true
 		m.status = "Working: " + a.Verb + " " + safetext.OneLine(a.Resource.Name)
 		backend := m.backend
+		m.opGeneration++
+		generation := m.opGeneration
 		ctx, cancel := context.WithCancel(m.ctx)
 		m.opCancel = cancel
-		return func() tea.Msg { return actionMsg{action: a, err: backend.Mutate(ctx, a)} }
+		return func() tea.Msg { return actionMsg{generation: generation, action: a, err: backend.Mutate(ctx, a)} }
 	}
 	return nil
 }
 
 type Model struct {
-	backend          Backend
-	ctx              context.Context
-	cancel           context.CancelFunc
-	banner, endpoint string
-	section          docker.Section
-	rows             [5][]docker.Resource
-	selected         [5]string
-	filter           [5]string
-	filterCursor     [5]int
-	loading          [5]bool
-	refreshAfter     [5]bool
-	listErrors       [5]string
-	generation       [5]uint64
-	filtering        bool
-	status           string
-	width, height    int
-	pending          *docker.Action
-	confirmOK        bool
-	busy             bool
-	pane             paneState
-	hover            string
-	modalID          uint64
-	form             *operationForm
-	formBackup       *operationForm
-	menu             bool
-	menuIndex        int
-	pendingOp        *docker.Operation
-	opGeneration     uint64
-	opCancel         context.CancelFunc
-	preparing        bool
-	source           *composeEditor
-	sourceGeneration uint64
+	closed               bool
+	sessionCtx           context.Context
+	endpointCancel       context.CancelFunc
+	connections          *connectionsState
+	connectionGeneration uint64
+	connectionCancel     context.CancelFunc
+	backend              Backend
+	ctx                  context.Context
+	cancel               context.CancelFunc
+	banner, endpoint     string
+	transport            string
+	section              docker.Section
+	rows                 [5][]docker.Resource
+	selected             [5]string
+	filter               [5]string
+	filterCursor         [5]int
+	loading              [5]bool
+	refreshAfter         [5]bool
+	listErrors           [5]string
+	generation           [5]uint64
+	filtering            bool
+	status               string
+	width, height        int
+	pending              *docker.Action
+	confirmOK            bool
+	busy                 bool
+	pane                 paneState
+	hover                string
+	modalID              uint64
+	form                 *operationForm
+	formBackup           *operationForm
+	menu                 bool
+	menuIndex            int
+	pendingOp            *docker.Operation
+	opGeneration         uint64
+	opCancel             context.CancelFunc
+	preparing            bool
+	source               *composeEditor
+	sourceGeneration     uint64
+	memoryGeneration     uint64
+	memoryCancel         context.CancelFunc
+	memoryGate           chan struct{}
+	startup              *startupState
+	startupGeneration    uint64
+	startupCancel        context.CancelFunc
+	remote               *remoteComposeState
+	remoteGeneration     uint64
+	remoteCancel         context.CancelFunc
 }
 
 func NewModel(ctx context.Context, b Backend, banner, endpoint string) *Model {
 	ctx, cancel := context.WithCancel(ctx)
-	return &Model{backend: b, ctx: ctx, cancel: cancel, banner: safetext.OneLine(banner), endpoint: endpoint, width: 80, height: 24}
+	endpointCtx, endpointCancel := context.WithCancel(ctx)
+	m := &Model{backend: b, ctx: endpointCtx, sessionCtx: ctx, endpointCancel: endpointCancel, cancel: cancel, banner: safetext.OneLine(banner), endpoint: endpoint, width: 80, height: 24}
+	if provider, ok := b.(connectionProvider); ok {
+		m.transport = safetext.OneLine(provider.ActiveConnection().Kind)
+	}
+	return m
 }
 
 func tick() tea.Cmd {
@@ -143,9 +167,19 @@ func tick() tea.Cmd {
 }
 
 // Close cancels pending model work when the terminal program exits.
-func (m *Model) Close() { m.cancel() }
+func (m *Model) Close() {
+	if m.closed {
+		return
+	}
+	m.closed = true
+	m.cancel()
+	m.closeStartup()
+	m.closeConnections()
+}
 
-func (m *Model) Init() tea.Cmd { return tea.Batch(m.refresh(m.section), tick()) }
+func (m *Model) Init() tea.Cmd {
+	return tea.Batch(m.refresh(m.section), tick(), m.lastServerProbe())
+}
 
 func (m *Model) refresh(s docker.Section) tea.Cmd {
 	if m.loading[s] {
@@ -199,7 +233,20 @@ func (m *Model) move(delta int) {
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if m.closed {
+		return m, nil
+	}
 	switch msg := msg.(type) {
+	case connectionMemoryMsg:
+		m.connectionMemoryResult(msg)
+	case startupMsg:
+		return m, m.startupProbeResult(msg)
+	case remoteComposeMsg:
+		return m, m.remoteComposeResult(msg)
+	case connectionResultMsg:
+		return m, m.connectionResult(msg)
+	case connectionsMsg:
+		m.connectionsResult(msg)
 	case sourceMsg:
 		m.sourceResult(msg)
 	case preparedMsg:
@@ -279,6 +326,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return operationMsg{operation: msg.operation, generation: msg.generation, output: "Interactive session ended", err: err}
 		})
 	case tea.PasteMsg:
+		if m.connections != nil {
+			m.connectionEdit("", msg.Content)
+			return m, nil
+		}
 		if m.source != nil {
 			if !m.source.discard && m.source.focus == 0 {
 				m.source.insert(msg.Content)
@@ -295,6 +346,19 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case hoverMsg:
 		m.hover = string(msg)
 	case wheelMsg:
+		if msg.token != m.modalID || msg.owner != m.wheelOwner() {
+			return m, nil
+		}
+		if m.startup != nil {
+			return m, nil
+		}
+		if m.remote != nil {
+			return m, nil
+		}
+		if m.connections != nil {
+			m.moveConnection(msg.delta)
+			return m, nil
+		}
 		if m.source != nil {
 			if m.source.preview && !m.source.discard {
 				m.source.offset = max(0, m.source.offset+msg.delta)
@@ -353,11 +417,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 	case tickMsg:
-		if m.source != nil || m.pending != nil || m.pendingOp != nil || m.form != nil || m.menu || m.busy {
+		if m.startup != nil || m.remote != nil || m.connections != nil || m.source != nil || m.pending != nil || m.pendingOp != nil || m.form != nil || m.menu || m.busy {
 			return m, tick()
 		}
 		return m, tea.Batch(m.refresh(m.section), tick())
 	case actionMsg:
+		if msg.generation != m.opGeneration || msg.action.Endpoint != m.endpoint {
+			return m, nil
+		}
 		if m.opCancel != nil {
 			m.opCancel()
 			m.opCancel = nil
@@ -377,6 +444,21 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.refresh(s)
 	case tea.KeyPressMsg:
 		k := msg.String()
+		if m.connections != nil {
+			if m.connections.mode != "" {
+				return m, m.connectionFormKey(k, msg.Text)
+			}
+			return m, m.connectionsKey(k)
+		}
+		if m.startup != nil {
+			return m, m.startupKey(k)
+		}
+		if m.remote != nil {
+			return m, m.remoteComposeKey(k)
+		}
+		if k == "f2" {
+			return m, m.openConnections()
+		}
 		if m.source != nil {
 			if k == "ctrl+c" {
 				m.requestSourceClose()

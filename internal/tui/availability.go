@@ -134,7 +134,7 @@ func (m *Model) contextualActionBar() string {
 			rows = append(rows, b.key+" "+b.label)
 		}
 	}
-	rows = append(rows, "a Actions", "g Disk Usage", "? help")
+	rows = append(rows, "a Actions", "F2 Connections", "g Disk Usage", "? help")
 	return strings.Join(rows, " · ")
 }
 

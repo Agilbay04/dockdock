@@ -92,7 +92,7 @@ func TestDiskUsageScrollResizeAndStaleCancellation(t *testing.T) {
 	if m.pane.offset != 0 {
 		t.Fatal("home")
 	}
-	m.Update(wheelMsg{delta: 2, pane: true})
+	m.Update(wheelMsg{token: m.modalID, owner: m.wheelOwner(), delta: 2, pane: true})
 	if m.pane.offset != 2 {
 		t.Fatal("wheel")
 	}
