@@ -82,7 +82,7 @@ Linux/amd64 has real Docker/terminal runtime coverage. Historical hosted CI cove
 
 ## Screenshots
 
-Five real terminal captures of dockdock v1.3.0, rendered directly from a local PTY session—not mockups. They show live local Docker resources in read-only views (plus the Connections manager with neutral demo context metadata, never connected) with no container actions executed. Sensitive local paths are redacted, and sidebar counts reflect the full host environment. [Capture index](docs/screenshots/README.md).
+Six user-provided screenshots of dockdock v1.3.0 connected to an SSH server, including the remote Compose editor. SSH endpoint values and the personal source path are redacted; resource counts reflect the captured server. [Capture index](docs/screenshots/README.md).
 
 **Containers** — a selected container, showing continuous row highlighting and the Selected summary panel.
 
@@ -93,13 +93,17 @@ Five real terminal captures of dockdock v1.3.0, rendered directly from a local P
 ![Connections manager](docs/screenshots/connections.png)
 
 <details>
-<summary>Actions, Images and Inspect</summary>
+<summary>Compose editor, Actions, Images and Inspect</summary>
 
-**Actions** — context-aware lifecycle actions (available and disabled states) for a stopped container; no actions were executed.
+**Compose editor** — remote Docling source editing in an unsaved buffer. Save writes the source only; it does not run Up, restart or build.
+
+![Remote Compose source editor with unsaved changes](docs/screenshots/compose-editor.png)
+
+**Actions** — context-aware lifecycle actions (available and disabled states) for a stopped container; the screenshot shows the menu, not an executed operation.
 
 ![Contextual Actions menu](docs/screenshots/actions.png)
 
-**Images** — local image listing showing image details, disk size, and container usage (including stopped containers).
+**Images** — the server's image listing, showing image details, disk size, and container usage (including stopped containers).
 
 ![Images view and usage summary](docs/screenshots/images.png)
 
