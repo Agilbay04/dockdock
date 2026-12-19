@@ -1,0 +1,8 @@
+# Reviewed false positives: four committed registry-auth test fixtures.
+# Each value is Base64 of the deliberately fake "user:synthetic" credential.
+# Scope is exact commit + file + rule + line, NOT an excluded file or rule.
+# Keep all other history and future additions subject to the default scanner.
+33c2040b6462c05767b60a8bfcecb00717a89666:internal/docker/sdk_image_transfer_test.go:generic-api-key:129
+33c2040b6462c05767b60a8bfcecb00717a89666:internal/docker/sdk_registry_auth_test.go:generic-api-key:53
+33c2040b6462c05767b60a8bfcecb00717a89666:internal/docker/sdk_registry_auth_test.go:generic-api-key:81
+33c2040b6462c05767b60a8bfcecb00717a89666:internal/docker/sdk_registry_auth_test.go:generic-api-key:101
