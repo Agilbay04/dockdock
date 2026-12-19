@@ -245,7 +245,7 @@ func (s *RemoteSource) saveVersion(parent context.Context, p string, content []b
 // remoteComposeVerbs is the complete fixed verb set of this version. Nothing
 // else can reach the ssh exec channel.
 var remoteComposeVerbs = map[string][]string{
-	"up":      {"up", "--detach", "--no-build", "--pull", "never"},
+	"up":      {"up", "--detach", "--no-build", "--pull", "missing"},
 	"down":    {"down", "--timeout", "10"},
 	"start":   {"start"},
 	"stop":    {"stop", "--timeout", "10"},

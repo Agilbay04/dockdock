@@ -82,6 +82,34 @@ class OnlineTests(unittest.TestCase):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 module.bootstrap(version, fetch=lambda *a: self.fail('invalid version performed I/O'))
 
+    def test_missing_required_assets_fail_with_explicit_error_before_download(self):
+        module = load()
+        files, metadata, calls, fetch = self.fixture()
+        archive_name = next(name for name in files if name.endswith('_linux_amd64.tar.gz'))
+        metadata_url = module.API + 'tags/v1.0.0'
+        for missing in ('SHA256SUMS', 'manifest.json', 'install.py', 'release.py', archive_name):
+            with self.subTest(missing=missing), tempfile.TemporaryDirectory() as work:
+                files, metadata, calls, fetch = self.fixture()
+                metadata['assets'] = [asset for asset in metadata['assets'] if asset['name'] != missing]
+                with self.assertRaisesRegex(ValueError, 'missing required release asset'):
+                    module.bootstrap('v1.0.0', Path(work)/'bin', system='linux', architecture='amd64', fetch=fetch, no_path=True)
+                expected_calls = [metadata_url]
+                if missing == archive_name:
+                    expected_calls.extend((module.BASE + 'v1.0.0/SHA256SUMS', module.BASE + 'v1.0.0/manifest.json'))
+                self.assertEqual(calls, expected_calls)
+                self.assertFalse((Path(work)/'bin/dockdock').exists())
+
+        with tempfile.TemporaryDirectory() as work:
+            files, metadata, calls, fetch = self.fixture()
+            files['SHA256SUMS'] = '\n'.join(
+                line for line in files['SHA256SUMS'].decode().splitlines()
+                if not line.endswith('  install.py')
+            ).encode() + b'\n'
+            with self.assertRaisesRegex(ValueError, 'missing checksum for required release asset'):
+                module.bootstrap('v1.0.0', Path(work)/'bin', system='linux', architecture='amd64', fetch=fetch, no_path=True)
+            self.assertNotIn(module.BASE + 'v1.0.0/install.py', calls)
+            self.assertFalse((Path(work)/'bin/dockdock').exists())
+
     def test_checksum_and_manifest_fail_closed(self):
         module = load()
         for corruption in ('duplicate', 'malformed', 'path', 'wrong tag', 'wrong arch', 'wrong name', 'double record', 'bad manifest hash', 'bad helper hash', 'uppercase digest'):

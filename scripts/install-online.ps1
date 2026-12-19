@@ -161,6 +161,9 @@ function Get-OnlineReleaseMetadata($metadata, [string]$Version) {
             $asset.browser_download_url -cne ($base + $name) -or $asset.size -le 0 -or $asset.size -gt $artifactLimit) { throw 'Invalid/duplicate/unpinned release asset.' }
         $assets.Add($name, $asset.browser_download_url)
     }
+    foreach ($required in @('SHA256SUMS','manifest.json','install.ps1')) {
+        if (-not $assets.ContainsKey($required)) { throw "Missing required release asset: $required." }
+    }
     return [pscustomobject]@{ Tag = $tag; Assets = $assets }
 }
 
@@ -207,8 +210,12 @@ function Invoke-OnlineInstall {
         if ($sums.ContainsKey($name)) { throw 'Duplicate checksum entry.' }
         $sums.Add($name,$hash)
     }
+    foreach ($required in @('manifest.json','install.ps1')) {
+        if (-not $sums.ContainsKey($required)) { throw "Missing checksum for required release asset: $required." }
+    }
     function Read-Verified([string]$Name, [int]$Limit) {
-        if (-not $assets.ContainsKey($Name) -or -not $sums.ContainsKey($Name)) { throw 'Missing asset/checksum.' }
+        if (-not $assets.ContainsKey($Name)) { throw "Missing required release asset: $Name." }
+        if (-not $sums.ContainsKey($Name)) { throw "Missing checksum for required release asset: $Name." }
         $data = Read-Bytes $assets[$Name] $Limit
         if ((Get-OnlineHash $data) -cne $sums[$Name]) { throw 'SHA256 mismatch; nothing installed.' }
         return ,$data
@@ -219,8 +226,10 @@ function Invoke-OnlineInstall {
     if ($records.Count -ne 1) { throw 'Expected one exact OS/CPU artifact.' }
     $name = [string]$records[0].file
     $suffix = "_windows_$arch.zip"
-    if ($name -cnotin @("dockdock_$tag$suffix", ('dockdock_' + $tag.Substring(1) + $suffix)) -or
-        -not $sums.ContainsKey($name) -or $records[0].sha256 -cne $sums[$name]) { throw 'Archive filename/hash mismatch.' }
+    if ($name -cnotin @("dockdock_$tag$suffix", ('dockdock_' + $tag.Substring(1) + $suffix))) { throw 'Archive filename/hash mismatch.' }
+    if (-not $assets.ContainsKey($name)) { throw "Missing required release asset: $name." }
+    if (-not $sums.ContainsKey($name)) { throw "Missing checksum for required release asset: $name." }
+    if ($records[0].sha256 -cne $sums[$name]) { throw 'Archive filename/hash mismatch.' }
     $workspace = New-OnlineWorkspace
     try {
         # Verify every helper BEFORE executing it. Offline installer retains its

@@ -111,6 +111,7 @@ type Docker struct {
 	Endpoint Endpoint
 	Store    *Registry
 	reads    *readState // Session-only display snapshots; never mutation authority.
+	sdk      *sdkSession
 	// Test seams for the remote OpenSSH channel; nil selects the real sftp/ssh.
 	remoteTransfer Executor
 	remoteExec     Executor

@@ -236,6 +236,9 @@ func TestRemoteComposeVerbQuotedExactness(t *testing.T) {
 			t.Fatalf("wrong pinned command: %q", remote.argv)
 		}
 	}
+	if got := remoteComposeVerbs["up"]; !reflect.DeepEqual(got, []string{"up", "--detach", "--no-build", "--pull", "missing"}) {
+		t.Fatalf("Compose Up must pull only missing images, got %q", got)
+	}
 	d, p, _, remote := remoteDockerFixture(t)
 	for _, verb := range []string{"exec", "run", "rm", "build", "pull", "up;id", ""} {
 		if _, e := d.RemoteComposeVerb(context.Background(), p, verb); e == nil {

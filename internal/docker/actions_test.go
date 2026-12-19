@@ -43,21 +43,22 @@ func TestMutationSafetyAndExactReference(t *testing.T) {
 		t.Fatal("context mismatch allowed")
 	}
 	image := Resource{Kind: Images, ID: "sha256:abc123", Name: "example.test/demo:latest", Target: "example.test/demo:latest"}
-	action, err = NewAction("remove", image, ep.Identity())
+	r.calls = nil
+	imageAction, err := NewAction("remove", image, ep.Identity())
 	if err != nil {
 		t.Fatal(err)
 	}
+	r.output = []byte(`"sha256:other"`)
+	if err = d.Mutate(context.Background(), imageAction); err == nil || len(r.calls) != 1 {
+		t.Fatal("changed tag was not rejected", err, r.calls)
+	}
+	r.calls = nil
 	r.output = []byte(`"sha256:abc123"`)
-	if err = d.Mutate(context.Background(), action); err != nil {
-		t.Fatal(err)
+	if err = d.Mutate(context.Background(), imageAction); err != nil || len(r.calls) != 2 {
+		t.Fatal("matching tag removal failed", err, r.calls)
 	}
-	args := r.calls[len(r.calls)-1]
-	if args[len(args)-1] != image.Name {
-		t.Fatal("tag removal silently targets ID", args)
-	}
-	r.output = []byte(`"sha256:changed"`)
-	if err = d.Mutate(context.Background(), action); err == nil {
-		t.Fatal("retag race not caught")
+	if !reflect.DeepEqual(r.calls[1], []string{"--host", "unix:///example.test", "image", "rm", "--", image.Target}) {
+		t.Fatal("removed wrong target", r.calls)
 	}
 	action, err = NewAction("restart", container, ep.Identity())
 	if err != nil {

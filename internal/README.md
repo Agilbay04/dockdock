@@ -46,10 +46,13 @@ not real Docker mutations, user Compose files or environment files.
 
 ## Docker communication and Down policy
 
-The runtime path is **dockdock → Docker CLI process → Docker daemon**. There is
-no dockdock background daemon/service and no Docker SDK. Endpoint selection and
-child environment are captured and validated by `docker`; commands use argv
-arrays, bounded output and cancellation, never a host shell.
+Engine resource queries, lifecycle actions, exec, stats/logs, image transfers,
+and BuildKit builds run through the **official Docker Go SDK** (`moby/client`
+and `moby/buildkit`) over endpoint-pinned transports. Compose orchestration,
+context resolution/management, and remote Compose file access continue to use
+the Docker CLI / OpenSSH. There is no dockdock background daemon/service;
+CLI/SSH commands use argv arrays, bounded output and cancellation, never a
+local host shell.
 
 Compose **Down is unchanged**: `down --timeout 10`, without `-v`/`--volumes`,
 image removal or orphan removal. It preserves volumes and explicit local-source
@@ -87,7 +90,8 @@ Source → Attach existing remains a separate fixed-target association workflow.
   same-user hostile concurrent filesystem changes are outside a transactional
   filesystem guarantee. No contents, environment values or secrets enter metadata.
 
-The backend remains Docker CLI-based; SDK migration is deferred to the next
-release. Local Attach/Create/Save never runs Up, pull, build or another Docker
-mutation. All Go workflow tests use isolated temporary filesystem fixtures and
-injected read-only Docker executors.
+Engine resource operations use the official Docker Go SDK; Compose and
+context workflows remain CLI/OpenSSH-based. Local Attach/Create/Save never runs
+Up, pull, build or another Docker mutation. All Go workflow tests use isolated
+temporary filesystem fixtures and injected read-only Docker executors or mock
+SDK transports.

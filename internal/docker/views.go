@@ -70,6 +70,14 @@ func (d Docker) Detail(ctx context.Context, r Resource) (string, error) {
 		p := r.Project
 		return safetext.Safe("Project: " + p.Name + "\nLocal directory: " + p.Directory + "\nFiles: " + strings.Join(p.Files, ", ") + fmt.Sprintf("\nExplicit local association: %v", p.Registered) + "\n" + r.Summary), nil
 	}
+	if _, production := d.Exec.(Process); production {
+		a, release, err := d.sdkClient()
+		if err != nil {
+			return "", err
+		}
+		defer release()
+		return a.detail(ctx, r)
+	}
 	format, ok := detailFormats[r.Kind]
 	if !ok {
 		return "", fmt.Errorf("invalid resource")
@@ -101,6 +109,14 @@ func (d Docker) Logs(ctx context.Context, r Resource) (string, error) {
 	if r.Kind != Containers {
 		return "", fmt.Errorf("logs are only available for containers")
 	}
+	if _, production := d.Exec.(Process); production {
+		a, release, err := d.sdkClient()
+		if err != nil {
+			return "", err
+		}
+		defer release()
+		return a.logs(ctx, r)
+	}
 	// Process recognizes the narrow optional boundary to cap and merge both log streams.
 	var b []byte
 	var err error
@@ -130,6 +146,14 @@ func (d Docker) Logs(ctx context.Context, r Resource) (string, error) {
 func (d Docker) Stats(ctx context.Context, r Resource) (string, error) {
 	if r.Kind != Containers {
 		return "", fmt.Errorf("stats are only available for containers")
+	}
+	if _, production := d.Exec.(Process); production {
+		a, release, err := d.sdkClient()
+		if err != nil {
+			return "", err
+		}
+		defer release()
+		return a.stats(ctx, r)
 	}
 	b, err := d.run(ctx, "container", "stats", "--no-stream", "--format", "{{json .}}", "--", r.Target)
 	if err != nil {

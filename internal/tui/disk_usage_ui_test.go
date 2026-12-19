@@ -55,6 +55,97 @@ func TestDiskUsageButtonLoadingRefreshAndClose(t *testing.T) {
 	}
 }
 
+func TestDiskUsageButtonsFitAndPruneRemainsClickableAtMinimumWidth(t *testing.T) {
+	backend := &diskPruneBackend{}
+	m := NewModel(context.Background(), backend, "pinned-test", "endpoint")
+	m.Update(tea.WindowSizeMsg{Width: 76, Height: 22})
+	load := key(m, "g")
+	if load == nil {
+		t.Fatal("Disk Usage load was not scheduled")
+	}
+	m.Update(load())
+
+	const refreshLabel = "[ Refresh ]"
+	const pruneLabel = "[ Prune Builder Cache ]"
+	const closeLabel = "[ Close ]"
+	var controls string
+	for _, line := range strings.Split(ansi.Strip(m.View().Content), "\n") {
+		if strings.Contains(line, refreshLabel) && strings.Contains(line, pruneLabel) && strings.Contains(line, closeLabel) {
+			controls = line
+			break
+		}
+	}
+	refreshAt, pruneAt, closeAt := strings.Index(controls, refreshLabel), strings.Index(controls, pruneLabel), strings.Index(controls, closeLabel)
+	if controls == "" || refreshAt < 0 || pruneAt < 0 || closeAt < 0 || refreshAt+len(refreshLabel) > pruneAt || pruneAt+len(pruneLabel) > closeAt || ansi.StringWidth(controls) > 76 {
+		t.Fatalf("Disk Usage buttons overlap or clip at minimum width: %q", controls)
+	}
+
+	_, prepare := m.Update(renderedClick(t, m.View(), pruneLabel)())
+	if prepare == nil {
+		t.Fatal("minimum-width prune button did not dispatch")
+	}
+	m.Update(prepare())
+	if m.pendingOp == nil || m.pendingOp.Draft.Kind != "builder.cache.prune" || len(backend.executed) != 0 {
+		t.Fatal("minimum-width prune button bypassed review or missed its target")
+	}
+	key(m, "esc")
+	if len(backend.executed) != 0 {
+		t.Fatal("cancelled minimum-width prune executed")
+	}
+}
+
+func TestDiskUsageBuilderCachePruneIsAvailableByKeyboardAndConfirmed(t *testing.T) {
+	backend := &diskPruneBackend{}
+	m := NewModel(context.Background(), backend, "pinned-test", "endpoint")
+	m.Update(tea.WindowSizeMsg{Width: 76, Height: 22})
+	m.Update(key(m, "g")())
+	if m.pane.mode != "disk" {
+		t.Fatal("Disk Usage pane did not open")
+	}
+	if !strings.Contains(ansi.Strip(m.View().Content), "Prune Builder Cache") {
+		t.Fatal("missing visible builder-cache action")
+	}
+	clickBackend := &diskPruneBackend{}
+	clickModel := NewModel(context.Background(), clickBackend, "pinned-test", "endpoint")
+	clickModel.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	clickModel.Update(key(clickModel, "g")())
+	_, clickPrepare := clickModel.Update(renderedClick(t, clickModel.View(), "[ Prune Builder Cache ]")())
+	if clickPrepare == nil {
+		t.Fatal("mouse action did not prepare builder cache prune")
+	}
+	clickModel.Update(clickPrepare())
+	if clickModel.pendingOp == nil || len(clickBackend.executed) != 0 {
+		t.Fatal("mouse action bypassed review")
+	}
+	key(clickModel, "esc")
+	if len(clickBackend.executed) != 0 {
+		t.Fatal("cancelled mouse action executed")
+	}
+	prepare := key(m, "p")
+	if prepare == nil || m.pendingOp != nil {
+		t.Fatal("p should prepare, not execute, builder cache prune")
+	}
+	m.Update(prepare())
+	if m.pendingOp == nil || m.pendingOp.Draft.Kind != "builder.cache.prune" || len(backend.executed) != 0 {
+		t.Fatal("builder cache prune was not held for confirmation")
+	}
+	_, run := m.Update(renderedClick(t, m.View(), "[ OK ]")())
+	if run == nil {
+		t.Fatal("confirmation did not schedule prune")
+	}
+	m.Update(run())
+	if len(backend.executed) != 1 || backend.executed[0].Draft.Kind != "builder.cache.prune" {
+		t.Fatalf("confirmed prune did not execute: %+v", backend.executed)
+	}
+}
+
+type diskPruneBackend struct{ fakeOperations }
+
+func (f *diskPruneBackend) Detail(ctx context.Context, r docker.Resource) (string, error) {
+	f.views++
+	return "Build Cache\n  Total: 3 · Active: 1\n  Size: 2GB\n  Reclaimable: 1GB (50%)", nil
+}
+
 func TestDiskUsageScrollResizeAndStaleCancellation(t *testing.T) {
 	f := &diskBackend{}
 	m := NewModel(context.Background(), f, "pinned-test", "endpoint")

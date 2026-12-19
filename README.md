@@ -4,7 +4,7 @@
   <img src="assets/branding/logo-transparent.png" width="280" alt="dockdock pixel-art logo">
 </p>
 
-A mouse-enabled terminal dashboard for Docker containers, Compose projects, images, volumes and networks. One Go binary, no browser, web server or background service. Communication is **dockdock → Docker CLI → your selected Docker daemon**; dockdock does not use a Docker SDK.
+A mouse-enabled terminal dashboard for Docker containers, Compose projects, images, volumes and networks. One Go binary, no browser, web server or background service. Engine operations use the **official Docker Go SDK** (`github.com/moby/moby/client` and BuildKit) over your selected endpoint (Unix socket, Windows named pipe, or SSH), while Compose orchestration, context management, and remote file editing use the Docker CLI / OpenSSH.
 
 ## Install and run
 
@@ -40,11 +40,11 @@ are supported.
 Default locations: `~/.local/bin/dockdock` (Linux/macOS) and
 `$env:LOCALAPPDATA\dockdock\bin\dockdock.exe` (Windows). Existing executables are
 refused; use `--force` / `-Force` only for an intentional upgrade. Pin a release
-with `--version v1.3.0` / `-Version v1.3.0`.
+with `--version v1.4.0` / `-Version v1.4.0`.
 
 ### PATH and completion output
 
-**v1.3.0 installers:**
+**v1.4.0 installers:**
 
 - **Linux/macOS:** automatically configure supported Bash, Zsh or Fish startup
   files for the selected user bin directory. Existing content is preserved;
@@ -76,9 +76,9 @@ dockdock --check
 dockdock
 ```
 
-Requires Docker CLI on PATH, access to a running engine, and an interactive terminal. Compose actions also require the `docker compose` plugin. Help/version work without Docker. Minimum dashboard size: **76×22**; **144×42 or larger** is recommended. Full confirmation text must fit before an operation can execute.
+Requires Docker CLI on PATH, access to a running engine, and an interactive terminal. Compose actions also require the `docker compose` plugin. The Buildx plugin is optional; it supplies builder-cache details when the Engine API omits them and powers the explicit cache-prune action. Help/version work without Docker. Minimum dashboard size: **76×22**; **144×42 or larger** is recommended. Full confirmation text must fit before an operation can execute.
 
-Linux/amd64 has real Docker/terminal runtime coverage. Historical hosted CI covers native Linux/macOS unit, race, vet and offline installer checks, plus native Windows build/offline installer smoke; release-specific CI is verified separately before publication. This does not establish native macOS/Windows Docker or terminal behavior, Windows private-registry ACL safety, or runtime coverage for every architecture. Assets are unsigned; macOS assets are not notarized.
+The CI matrix covers native Linux/macOS unit, race, vet and offline installer checks, plus native Windows build/installer smoke. Six-target cross-builds do not establish runtime on every target. This does not claim native macOS/Windows Docker or terminal behavior, Windows private-registry ACL safety, or runtime coverage for every architecture. Assets are unsigned; macOS assets are not notarized.
 
 ## Screenshots
 
@@ -115,9 +115,14 @@ Six user-provided screenshots of dockdock v1.3.0 connected to an SSH server, inc
 
 ## How dockdock works
 
-**v1.3.0** adds configurable resource refresh, calm progressive loading and a
-compact whale header with Linux host CPU/RAM monitoring. SSH connections and
-on-server Compose editing remain explicit, session-scoped workflows.
+The execution path follows the operation: the official Go SDK handles Docker
+Engine APIs and BuildKit builds; Docker CLI handles Compose orchestration and
+context management; Buildx CLI supplies the selected builder's cache details
+when Engine omits them and runs the separately confirmed cache prune. Compose
+Up pulls images missing from the selected daemon (`--pull missing`) but does not
+build automatically (`--no-build`); Build remains a separate action. SSH
+connections and on-server Compose editing remain explicit, session-scoped
+workflows.
 
 ![dockdock execution and connection paths](docs/architecture.svg)
 
@@ -126,8 +131,12 @@ offer (Yes / No, default No) → bounded connection check → pinned session
 endpoint → dashboard**. Remembered history never connects by itself; a failed
 attempt keeps the current endpoint.
 
-- **Engine requests:** dockdock runs the local Docker CLI with argument arrays
-  (`dockdock → Docker CLI → daemon`), without a local shell or Docker SDK.
+- **Engine requests:** dockdock communicates with the selected Docker daemon via
+  the official Docker Go SDK (`moby/client` and BuildKit) over the pinned
+  endpoint transport (Unix socket, Windows named pipe, or OpenSSH tunnel).
+  Compose orchestration and context management use the local Docker CLI;
+  Buildx CLI is limited here to selected-builder cache inspection/pruning.
+  CLI arguments are passed without a local shell.
   The separate remote Compose channel executes fixed commands over OpenSSH.
   SSH execution crosses the server's shell boundary: remote arguments must be
   validated and quoted; local argv alone does not prevent remote injection.
@@ -237,12 +246,12 @@ Requirements and limits:
 | Section | Operations |
 | --- | --- |
 | Containers | List/filter/inspect existing containers; start/stop/restart, pause/unpause, rename, interactive Exec/Shell, opt-in logs/stats, non-force removal. **No Create/Run-new container flow.** |
-| Compose | Discover existing projects; Up/Down, start/stop/restart, pull/build, Ps/logs, interactive service Exec, explicit local-source association, Unregister, source preview/edit. |
+| Compose | Discover existing projects; Up (pull missing images, no implicit build)/Down, start/stop/restart, pull/build, Ps/logs, interactive service Exec, explicit local-source association, Unregister, source preview/edit. |
 | Images | Inspect, pull/push, local build, tag, history, exact-reference removal. |
 | Volumes | Inspect, create with explicit driver/options, remove. |
 | Networks | Inspect, create, connect/disconnect containers, remove; built-in networks are protected. |
 
-Click **Actions** for the selected section's operations. Image Pull/Build and volume/network Create need no selected row. Registry operations reuse Docker authentication; dockdock does not implement login. **Disk Usage**, below Help in the sidebar or browse-only `g`, opens a read-only `docker system df` summary with Refresh, scrolling and Close; it never prunes. Docker's sizes/reclaimable values are not a host-capacity estimate.
+Click **Actions** for the selected section's operations. Image Pull/Build and volume/network Create need no selected row. Registry operations reuse Docker authentication; dockdock does not implement login. **Disk Usage**, below Help in the sidebar or browse-only `g`, opens a Docker/Buildx usage summary with Refresh, scrolling and Close. Build Cache uses Buildx data when the Engine does not report it. Refresh is read-only; **Prune Builder Cache** prunes only the selected builder's default dangling-cache scope after confirmation; in-use records are retained and `--all` is not set. Docker's sizes/reclaimable values are not a host-capacity estimate.
 
 Container lifecycle, health and ports are separate: running does not mean healthy. Health includes healthy/unhealthy/starting/no-healthcheck/unknown; ports retain host IP, port and protocol, with exposed-only distinguished from unavailable metadata. Image usage matches exact full image IDs across all containers, including stopped containers; incomplete collection means **Unknown**, never Unused. These non-atomic observations are not removal guarantees. Refresh/reopen details to update snapshots.
 
@@ -324,7 +333,7 @@ Every mutation uses **OK / Cancel**, default Cancel. Keyboard focus—not mouse 
 
 Docker commands use argv arrays, never a host shell. Endpoint precedence is explicit `--context`, `DOCKER_CONTEXT`, `DOCKER_HOST`, then active context. Requests pin endpoint/environment and refuse changed context definitions; concurrent external configuration changes can still race execution.
 
-No global prune, force removal or container volume deletion is requested. Running/unknown-state container removal is refused. Image deletion rechecks the exact displayed tag's full image ID. Compose Down preserves volumes, images, orphans and explicit source associations (`down --timeout 10`, no `--volumes`). Captured confirmations survive refresh and resist stale/double submission. Bounded, cancellable operations do not guarantee daemon-side rollback after timeout: refresh before retrying.
+No global `docker system prune`, force resource removal or container volume deletion is offered. Disk Usage has a separate, confirmation-gated action for the selected builder's default dangling-cache scope; in-use records are retained and `--all` is not set. Running/unknown-state container removal is refused. Image deletion rechecks the exact displayed tag's full image ID. Compose Down preserves volumes, images, orphans and explicit source associations (`down --timeout 10`, no `--volumes`). Captured confirmations survive refresh and resist stale/double submission. Bounded, cancellable operations do not guarantee daemon-side rollback after timeout: refresh before retrying.
 
 Whitelisted resource details omit environment values, arbitrary labels and raw inspect documents. **Opt-in logs and raw Compose source may expose application secrets in terminal scrollback.** Build contexts and Compose files are executable user-selected inputs, not sandboxed content. Rendering sanitizes terminal controls; no sanitizer makes a Docker operation safe against a hostile daemon or unsafe workload. See [SECURITY.md](SECURITY.md).
 
@@ -353,7 +362,7 @@ go test -count=1 ./...
 go test -race -count=1 ./...
 go vet ./...
 go test ./internal/tui -run '^$' -bench BenchmarkDashboardRender -benchmem
-go build -trimpath -o bin/dockdock-next ./cmd/dockdock
+go build -trimpath -o bin/dockdock ./cmd/dockdock
 ```
 
 Unit tests use injected backends/subprocesses and disposable files; no Docker daemon is required. CLI orchestration lives in `internal/app`, Docker operations and guarded source I/O in `internal/docker`, interaction/rendering in `internal/tui`; shared leaves are `internal/safetext` and `internal/buildinfo`. See `internal/README.md` for the architecture.

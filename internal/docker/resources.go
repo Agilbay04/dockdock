@@ -161,6 +161,33 @@ func (d Docker) ListBase(ctx context.Context, s Section) (result []Resource, lis
 	if s < Containers || s > Networks {
 		return nil, fmt.Errorf("invalid section")
 	}
+	// Process is the production executor. Test executors retain the CLI fixture
+	// path; a failed SDK request must never fall back to a different transport.
+	if _, production := d.Exec.(Process); production {
+		adapter, release, err := d.sdkClient()
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+		var rows []Resource
+		switch s {
+		case Containers:
+			rows, err = adapter.listContainers(ctx)
+		case Images:
+			rows, err = adapter.listImages(ctx)
+		case Volumes:
+			rows, err = adapter.listVolumes(ctx)
+		case Networks:
+			rows, err = adapter.listNetworks(ctx)
+		}
+		if err != nil {
+			return nil, err
+		}
+		if s == Containers {
+			d.rememberBase(rows, epoch)
+		}
+		return rows, nil
+	}
 	args := []string{s.Command(), "ls"}
 	if s == Containers {
 		args = append(args, "--all")

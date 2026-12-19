@@ -469,7 +469,7 @@ func TestRemoteEditSaveUpActualProtocol(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	want := []string{"compose", "--project-directory", p.Directory, "-p", p.Name, "-f", p.Files[0], "-f", p.Files[1], "up", "--detach", "--no-build", "--pull", "never"}
+	want := []string{"compose", "--project-directory", p.Directory, "-p", p.Name, "-f", p.Files[0], "-f", p.Files[1], "up", "--detach", "--no-build", "--pull", "missing"}
 	if string(b) != strings.Join(want, "\n")+"\n" {
 		t.Fatalf("actual server argv %q", string(b))
 	}

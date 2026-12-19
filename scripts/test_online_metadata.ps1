@@ -5,13 +5,23 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . $Installer -BinDir ([IO.Path]::GetTempPath())
 function New-Metadata {
-    $json = '{"tag_name":"v1.0.0","draft":false,"prerelease":false,"assets":[{"name":"SHA256SUMS","size":32,"browser_download_url":"https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/SHA256SUMS"}]}'
+    $names = @('SHA256SUMS','manifest.json','install.ps1')
+    $assets = @($names | ForEach-Object { @{name=$_; size=32; browser_download_url="https://github.com/Agilbay04/dockdock/releases/download/v1.0.0/$_"} })
+    $json = @{tag_name='v1.0.0'; draft=$false; prerelease=$false; assets=$assets} | ConvertTo-Json -Depth 8
     return Convert-OnlineJson ([Text.Encoding]::UTF8.GetBytes($json))
 }
 $checks = [Collections.Generic.List[string]]::new()
 $valid = Get-OnlineReleaseMetadata (New-Metadata) 'v1.0.0'
 if ($valid.Tag -cne 'v1.0.0' -or -not $valid.Assets.ContainsKey('SHA256SUMS')) { throw 'Valid metadata rejected/altered.' }
 $checks.Add('valid metadata')
+foreach ($required in @('SHA256SUMS','manifest.json','install.ps1')) {
+    $meta = New-Metadata
+    $meta.assets = @($meta.assets | Where-Object { $_.name -cne $required })
+    $rejected = $false
+    try { Get-OnlineReleaseMetadata $meta 'v1.0.0' | Out-Null } catch { $rejected = $true }
+    if (-not $rejected) { throw "Missing required release asset accepted: $required" }
+    $checks.Add('required asset ' + $required)
+}
 foreach ($field in @('draft','prerelease')) {
     foreach ($value in @(0, 1, 'false', $null, @($false))) {
         $meta = New-Metadata

@@ -100,13 +100,23 @@ def bootstrap(version=None, bin_dir=None, force=False, system=None,
                 or type(asset['size']) is not int or not 0 < asset['size'] <= ARTIFACT):
             raise ValueError('invalid/duplicate/unpinned release asset')
         assets[name] = asset['browser_download_url']
+    for required in ('SHA256SUMS', 'manifest.json', 'install.py', 'release.py'):
+        if required not in assets:
+            raise ValueError('missing required release asset: ' + required)
     sums = {}
     for line in fetch(assets['SHA256SUMS'], SMALL).decode('ascii').splitlines():
         match = re.fullmatch(r'([a-fA-F0-9]{64})  ([A-Za-z0-9][A-Za-z0-9_.-]*)', line)
         if not match or match[2] in sums:
             raise ValueError('malformed/duplicate checksum entry')
         sums[match[2]] = match[1].lower()
+    for required in ('manifest.json', 'install.py', 'release.py'):
+        if required not in sums:
+            raise ValueError('missing checksum for required release asset: ' + required)
     def verified(name, limit=SMALL):
+        if name not in assets:
+            raise ValueError('missing required release asset: ' + name)
+        if name not in sums:
+            raise ValueError('missing checksum for required release asset: ' + name)
         data = fetch(assets[name], limit)
         if hashlib.sha256(data).hexdigest() != sums[name]:
             raise ValueError('SHA256 mismatch: ' + name)
@@ -120,8 +130,12 @@ def bootstrap(version=None, bin_dir=None, force=False, system=None,
     record = records[0]
     name = record['file']
     suffix = '_' + system + '_' + architecture + '.tar.gz'
+    if name not in assets:
+        raise ValueError('missing required release asset: ' + name)
+    if name not in sums:
+        raise ValueError('missing checksum for required release asset: ' + name)
     if (name not in ('dockdock_' + tag + suffix, 'dockdock_' + tag[1:] + suffix)
-            or record['sha256'] != sums.get(name)):
+            or record['sha256'] != sums[name]):
         raise ValueError('manifest archive name/hash mismatch')
     with tempfile.TemporaryDirectory(prefix='dockdock-online-') as directory:
         work = Path(directory)

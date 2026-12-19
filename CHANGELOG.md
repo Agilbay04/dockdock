@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.0 — 2026-12-18
+
+### Added
+
+- Route Docker Engine resource operations through the official Go SDK with endpoint-pinned local and SSH transports; BuildKit image builds preserve the existing context, ignore-file, registry-auth, streaming and cancellation behavior.
+- Show Build Cache details in Disk Usage when Engine data omits them, using the selected Buildx builder. Add a separate confirmation-gated action that prunes only the default dangling-cache scope for that builder; in-use records are retained, `--all` is not set, and no images, containers, volumes or networks are pruned.
+
+### Changed
+
+- Compose Up pulls images missing from the selected daemon (`--pull missing`) while keeping automatic builds disabled (`--no-build`); Build remains explicit.
+- Keep Docker CLI for Compose orchestration and context management, and Buildx CLI for cache reporting/pruning; Engine resource operations use the Go SDK.
+
 ## 1.3.0 — 2026-12-14
 
 ### Added

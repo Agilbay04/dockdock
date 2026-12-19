@@ -32,7 +32,7 @@ func TestHelpGroupedContextualAndScrollableToSafety(t *testing.T) {
 	}
 	key(m, "end")
 	text = ansi.Strip(m.View().Content)
-	if !strings.Contains(text, "No force / prune") || !strings.Contains(text, "Close") {
+	if !strings.Contains(text, "Force-removing resources is disabled") || !strings.Contains(text, "Close") {
 		t.Fatal("bottom safety/close unreachable")
 	}
 	if m.pane.offset == 0 {

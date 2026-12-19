@@ -294,6 +294,20 @@ func (m *Model) runOperation(o docker.Operation) tea.Cmd {
 	gen := m.opGeneration
 	m.status = "Running " + o.Draft.Kind + " · Cancel does not imply rollback"
 	if o.Interactive {
+		if o.Draft.Kind == "container.exec" {
+			starter, ok := m.backend.(interface {
+				StartInteractiveExec(context.Context, docker.Operation, uint, uint) (docker.InteractiveExecSession, error)
+			})
+			return func() tea.Msg {
+				if !ok {
+					return handoffMsg{operation: o, generation: gen, err: fmt.Errorf("interactive SDK exec backend unavailable")}
+				}
+				bridge := &sdkExecBridge{ctx: ctx, start: func(ctx context.Context, h, w uint) (execBridgeSession, error) {
+					return starter.StartInteractiveExec(ctx, o, h, w)
+				}}
+				return handoffMsg{operation: o, generation: gen, bridge: bridge}
+			}
+		}
 		return func() tea.Msg {
 			cmd, err := backend.Interactive(ctx, o)
 			return handoffMsg{operation: o, cmd: cmd, err: err, generation: gen}
@@ -315,6 +329,7 @@ func (m *Model) runOperation(o docker.Operation) tea.Cmd {
 type handoffMsg struct {
 	operation  docker.Operation
 	cmd        *exec.Cmd
+	bridge     *sdkExecBridge
 	err        error
 	generation uint64
 }

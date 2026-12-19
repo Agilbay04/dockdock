@@ -20,6 +20,9 @@ func (m *Model) actionAvailability(kind string, r docker.Resource) string {
 	if kind == "compose.attach" && m.section == docker.Compose {
 		spec = &operationSpec{kind: kind, section: m.section, target: true}
 	}
+	if kind == "builder.cache.prune" && m.pane.mode == "disk" {
+		spec = &operationSpec{kind: kind, section: m.section}
+	}
 	if kind == "view:detail" {
 		spec = &operationSpec{kind: kind, section: m.section, target: true}
 	}

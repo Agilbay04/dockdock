@@ -67,6 +67,32 @@ try {
         Assert ((Get-OnlineHash ([IO.File]::ReadAllBytes($target))) -ceq (Get-OnlineHash $bytes)) 'Payload changed'
         Assert (@($script:requests | Where-Object { $_ -ceq 'https://api.github.com/repos/Agilbay04/dockdock/releases/latest' }).Count -eq 1) 'Latest must resolve exactly once'
         Assert (@($script:requests | Select-Object -Skip 1 | Where-Object { $_ -notlike "*/$tag/*" }).Count -eq 0) 'Unpinned request'
+        $target = Join-Path $bin 'dockdock.exe'
+        foreach ($missingName in @('SHA256SUMS','manifest.json','install.ps1',$name)) {
+            $savedAssets = $script:meta.assets
+            $script:meta.assets = @($savedAssets | Where-Object { $_.name -cne $missingName })
+            $before = $script:requests.Count
+            Reject { Invoke-OnlineInstall -AddToUserPath:$false -Version $tag -BinDir $bin -Architecture amd64 -Fetch $fetch -Force }
+            $expectedRequests = 1
+            if ($missingName -ceq $name) { $expectedRequests = 3 }
+            Assert ($script:requests.Count -eq $before + $expectedRequests) "Missing asset was not rejected before dependent downloads: $missingName"
+            Assert ((Get-OnlineHash ([IO.File]::ReadAllBytes($target))) -ceq (Get-OnlineHash $bytes)) 'Missing asset changed installed bytes'
+            $script:meta.assets = $savedAssets
+        }
+        foreach ($missingSumName in @('manifest.json','install.ps1',$name)) {
+            $savedSums = $script:files['SHA256SUMS']
+            $reducedSums = ($script:files.Keys | Where-Object { $_ -cne 'SHA256SUMS' -and $_ -cne $missingSumName } | Sort-Object | ForEach-Object {
+                (Get-OnlineHash $script:files[$_]) + '  ' + $_
+            }) -join "`n"
+            $script:files['SHA256SUMS'] = [Text.Encoding]::ASCII.GetBytes($reducedSums + "`n")
+            $before = $script:requests.Count
+            Reject { Invoke-OnlineInstall -AddToUserPath:$false -Version $tag -BinDir $bin -Architecture amd64 -Fetch $fetch -Force }
+            $expectedRequests = 2
+            if ($missingSumName -ceq $name) { $expectedRequests = 3 }
+            Assert ($script:requests.Count -eq $before + $expectedRequests) "Missing checksum was not rejected before dependent downloads: $missingSumName"
+            Assert ((Get-OnlineHash ([IO.File]::ReadAllBytes($target))) -ceq (Get-OnlineHash $bytes)) 'Missing checksum changed installed bytes'
+            $script:files['SHA256SUMS'] = $savedSums
+        }
         Reject { Invoke-OnlineInstall -AddToUserPath:$false -Version $tag -BinDir $bin -Architecture amd64 -Fetch $fetch }
         Invoke-OnlineInstall -AddToUserPath:$false -Version $tag -BinDir $bin -Architecture amd64 -Fetch $fetch -Force
         $script:files[$name][0] = $script:files[$name][0] -bxor 1

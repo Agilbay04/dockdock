@@ -215,6 +215,9 @@ func (m *Model) Close() {
 	m.closed = true
 	m.resetHostMetrics()
 	m.cancel()
+	if closer, ok := m.backend.(interface{ Close() error }); ok {
+		_ = closer.Close()
+	}
 	m.closeStartup()
 	m.closeConnections()
 }
@@ -408,9 +411,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			return m.Update(operationMsg{operation: msg.operation, generation: msg.generation, err: msg.err})
 		}
-		return m, tea.ExecProcess(msg.cmd, func(err error) tea.Msg {
+		callback := func(err error) tea.Msg {
 			return operationMsg{operation: msg.operation, generation: msg.generation, output: "Interactive session ended", err: err}
-		})
+		}
+		if msg.bridge != nil {
+			return m, tea.Exec(msg.bridge, callback)
+		}
+		return m, tea.ExecProcess(msg.cmd, callback)
 	case tea.PasteMsg:
 		if m.connections != nil {
 			m.connectionEdit("", msg.Content)

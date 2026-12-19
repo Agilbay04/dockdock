@@ -5,6 +5,7 @@
 __pycache__/
 *.pyc
 /VERIFICATION.md
+/MIGRATE_TO_SDK.md
 .env
 .env.*
 !.env.example

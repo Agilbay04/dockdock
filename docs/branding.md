@@ -15,11 +15,11 @@ The supplied image is pixel artwork, not a generic replacement whale. Terminal a
 
 ## Command contract
 
-- `dockdock --version` with noninteractive output remains **exactly** `dockdock v1.3.0\n`. Keep using this single-line machine-readable probe for installer/version validation; never parse a logo banner as a version.
+- `dockdock --version` with noninteractive output remains **exactly** `dockdock v1.4.0\n`. Keep using this single-line machine-readable probe for installer/version validation; never parse a logo banner as a version.
 - With an interactive terminal, `--version` displays the shared logo followed by the version.
 - `dockdock --about` is the stable, Docker-free human-display entry point for all output streams (including redirected installer-completion output). On successful standalone invocation it exits 0, writes no stderr, and writes exactly `buildinfo.Logo + "\n\ndockdock " + buildinfo.DisplayVersion + "\n"` to stdout. The logo has no trailing newline internally; each of its 18 lines has 52 columns, including spaces. No ANSI escapes or Unicode block characters are emitted. Docker backend construction is bypassed.
 - `--help` documents `--about`. Unknown flags and positional arguments remain errors; do not use `--about` as a validation shortcut.
-- The v1.3.0 dashboard header uses a separate three-line, 13-column plain-ASCII whale outline beside the name/version. It does not replace or resize the faithful 18-line artwork. Header CPU/RAM symbols retain text labels and require no Nerd Font; see [Header host monitor](host-monitor.md).
+- The v1.4.0 dashboard header uses a separate three-line, 13-column plain-ASCII whale outline beside the name/version. It does not replace or resize the faithful 18-line artwork. Header CPU/RAM symbols retain text labels and require no Nerd Font; see [Header host monitor](host-monitor.md).
 - The TUI Help pane has a short About section with the version and `dockdock --about` pointer, not the 18-row logo. First-page commands retain their priority, and End still reaches the final Safety section. Navigation and the Close control remain available at 76 × 22. The full faithful logo is reserved for the human CLI banner.
 
 ## Asset SHA-256

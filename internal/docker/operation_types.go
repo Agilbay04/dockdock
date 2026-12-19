@@ -2,6 +2,7 @@ package docker
 
 import (
 	"context"
+	"io"
 	"os"
 	"os/exec"
 	"time"
@@ -35,6 +36,12 @@ type OperationBackend interface {
 	Prepare(context.Context, Draft) (Operation, error)
 	Execute(context.Context, Operation) (string, error)
 	Interactive(context.Context, Operation) (*exec.Cmd, error)
+}
+
+// InteractiveExecSession owns an attached container terminal until Close.
+type InteractiveExecSession interface {
+	io.ReadWriteCloser
+	Resize(context.Context, uint, uint) error
 }
 
 func CloneDraft(d Draft) Draft {

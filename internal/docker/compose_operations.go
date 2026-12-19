@@ -124,9 +124,9 @@ func (d Docker) prepareCompose(ctx context.Context, draft Draft) (Operation, err
 	}
 	switch draft.Kind {
 	case "compose.up":
-		o.Args = append(o.Args, "up", "--detach", "--no-build", "--pull", "never")
+		o.Args = append(o.Args, "up", "--detach", "--no-build", "--pull", "missing")
 		o.Budget = 10 * time.Minute
-		o.Preview = append(o.Preview, "Up is detached, never pulls/builds implicitly. Pull/Build explicitly first if needed.")
+		o.Preview = append(o.Preview, "Up is detached and pulls images only when they are missing locally; it does not build. Use Compose Pull or Build explicitly to update an existing image.")
 	case "compose.down":
 		o.Args = append(o.Args, "down", "--timeout", "10")
 		o.Destructive = true

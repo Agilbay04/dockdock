@@ -186,6 +186,9 @@ func (m *Model) applyConnection(msg connectionResultMsg) tea.Cmd {
 	active := msg.next.ActiveConnection()
 	memory := m.rememberActive(active)
 	m.endpointCancel()
+	if closer, ok := m.backend.(interface{ Close() error }); ok {
+		_ = closer.Close()
+	}
 	m.resetHostMetrics()
 	m.ctx, m.endpointCancel = context.WithCancel(m.sessionCtx)
 	m.backend = msg.next

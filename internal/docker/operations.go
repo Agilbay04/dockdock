@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"dockdock/internal/safetext"
+	"github.com/moby/moby/client"
 )
 
 type identityGuard struct{ Kind, Target, ID string }
@@ -68,6 +69,37 @@ func operationSeal(o Operation) [32]byte {
 }
 
 func (d Docker) binding(ctx context.Context, kind, target string) (identityGuard, error) {
+	if _, production := d.Exec.(Process); production {
+		if err := d.verify(ctx); err != nil {
+			return identityGuard{}, err
+		}
+		s, release, err := d.sdkClient()
+		if err != nil {
+			return identityGuard{}, err
+		}
+		defer release()
+		var id string
+		switch kind {
+		case "container":
+			v, e := s.client.ContainerInspect(ctx, target, client.ContainerInspectOptions{})
+			if e != nil {
+				return identityGuard{}, e
+			}
+			id = v.Container.ID
+		case "image":
+			v, e := s.client.ImageInspect(ctx, target)
+			if e != nil {
+				return identityGuard{}, e
+			}
+			id = v.ID
+		default:
+			return identityGuard{}, fmt.Errorf("unsupported identity guard %s", kind)
+		}
+		if id == "" {
+			return identityGuard{}, fmt.Errorf("cannot resolve stable %s identity", kind)
+		}
+		return identityGuard{kind, target, id}, nil
+	}
 	b, err := d.run(ctx, kind, "inspect", "--format", "{{json .Id}}", "--", target)
 	if err != nil {
 		return identityGuard{}, err
@@ -89,6 +121,15 @@ func (d Docker) Prepare(ctx context.Context, draft Draft) (Operation, error) {
 	r := draft.Resource
 	var err error
 	switch draft.Kind {
+	case "builder.cache.prune":
+		builder, resolveErr := resolveBuildxBuilder(ctx, d.Exec, d.Endpoint)
+		if resolveErr != nil {
+			return o, fmt.Errorf("cannot determine selected Buildx builder: %w", resolveErr)
+		}
+		o.Args = []string{"buildx", "prune", "--builder=" + builder, "--force"}
+		o.Budget = 2 * time.Minute
+		o.Destructive = true
+		o.Preview = []string{fmt.Sprintf("Prune Buildx's default dangling-cache scope for builder %q.", builder), "In-use records are not reclaimable; --all is not set, so internal/frontend images are excluded.", "Images, containers, volumes, and networks are not pruned."}
 	case "compose.unregister", "compose.create", "compose.local.attach", "compose.attach", "compose.register", "compose.up", "compose.down", "compose.start", "compose.stop", "compose.restart", "compose.pull", "compose.build", "compose.ps", "compose.logs", "compose.exec":
 		o, err = d.prepareCompose(ctx, draft)
 		if err != nil {
@@ -154,6 +195,9 @@ func (d Docker) Prepare(ctx context.Context, draft Draft) (Operation, error) {
 		}
 		mounts, e := jsonArgs(v["mounts"], "mounts")
 		if e != nil {
+			return o, e
+		}
+		if _, e = parseSDKMounts(mounts); e != nil {
 			return o, e
 		}
 		verb := "create"
@@ -258,6 +302,9 @@ func (d Docker) Prepare(ctx context.Context, draft Draft) (Operation, error) {
 		if e != nil {
 			return o, e
 		}
+		// Seal execution values to the exact sources approved below, not the
+		// caller's directory alias (which may later be retargeted).
+		v["directory"], v["dockerfile"] = directory, dockerfile
 		o.Sources = []sourceGuard{g, f}
 		o.Args = []string{"image", "build", "--progress", "plain", "--tag", v["tag"], "--file", dockerfile, "--", directory}
 		o.Budget = 20 * time.Minute
@@ -380,6 +427,19 @@ func (d Docker) Interactive(ctx context.Context, o Operation) (*exec.Cmd, error)
 	return cmd, nil
 }
 
+func capturedBuildxPruneBuilder(o Operation) (string, error) {
+	if o.Draft.Kind != "builder.cache.prune" || len(o.Args) != 4 ||
+		o.Args[0] != "buildx" || o.Args[1] != "prune" ||
+		!strings.HasPrefix(o.Args[2], "--builder=") || o.Args[3] != "--force" {
+		return "", fmt.Errorf("invalid captured Buildx prune operation")
+	}
+	builder := strings.TrimPrefix(o.Args[2], "--builder=")
+	if atom(builder, "Buildx builder name") != nil {
+		return "", fmt.Errorf("invalid captured Buildx builder name")
+	}
+	return builder, nil
+}
+
 func (d Docker) validateOperation(ctx context.Context, o Operation) error {
 	if o.Draft.Endpoint != d.Endpoint.Identity() {
 		return fmt.Errorf("operation endpoint mismatch")
@@ -389,6 +449,19 @@ func (d Docker) validateOperation(ctx context.Context, o Operation) error {
 	}
 	if err := d.verify(ctx); err != nil {
 		return err
+	}
+	if o.Draft.Kind == "builder.cache.prune" {
+		captured, err := capturedBuildxPruneBuilder(o)
+		if err != nil {
+			return err
+		}
+		selected, err := resolveBuildxBuilder(ctx, d.Exec, d.Endpoint)
+		if err != nil {
+			return fmt.Errorf("cannot revalidate selected Buildx builder: %w", err)
+		}
+		if selected != captured {
+			return fmt.Errorf("selected Buildx builder changed since confirmation; review again")
+		}
 	}
 
 	if o.Project != nil && o.Draft.Kind != "compose.unregister" && o.Draft.Kind != "compose.create" && o.Draft.Kind != "compose.register" && o.Draft.Kind != "compose.local.attach" {
@@ -460,6 +533,27 @@ func (d Docker) validateOperation(ctx context.Context, o Operation) error {
 func (d Docker) Execute(ctx context.Context, o Operation) (string, error) {
 	if o.Draft.Kind == "compose.create" {
 		return "", fmt.Errorf("Create requires the approved unsaved editor draft; use explicit Save")
+	}
+	if _, production := d.Exec.(Process); production && !strings.HasPrefix(o.Draft.Kind, "compose.") && o.Draft.Kind != "builder.cache.prune" {
+		if o.Budget > 0 {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, o.Budget)
+			defer cancel()
+		}
+		if err := d.validateOperation(ctx, o); err != nil {
+			return "", err
+		}
+		s, release, err := d.sdkClient()
+		if err != nil {
+			return "", err
+		}
+		defer release()
+		dispatch := sdkDispatcher{adapter: s, validate: d.validateOperation, invalidate: d.InvalidateReadCache, resolve: resolveSDKRegistryAuth}
+		result, handled, err := dispatch.execute(ctx, o)
+		if !handled {
+			return "", fmt.Errorf("SDK operation %q not yet supported", o.Draft.Kind)
+		}
+		return result, err
 	}
 	if err := d.validateOperation(ctx, o); err != nil {
 		return "", err

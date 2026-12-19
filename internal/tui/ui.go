@@ -33,12 +33,12 @@ func (m *Model) helpText() string {
 	for _, b := range actionBindings(m.section) {
 		lines = append(lines, fmt.Sprintf("  %-12s %s", b.key, b.label))
 	}
-	lines = append(lines, "  a            All Actions (mouse or keyboard)", "  F2           Connections (session-only endpoint)", "  g            Disk Usage (read-only; r refreshes)", "", "NAVIGATION")
+	lines = append(lines, "  a            All Actions (mouse or keyboard)", "  F2           Connections (session-only endpoint)", "  g            Disk Usage (r refresh; p prune dangling Buildx cache)", "", "NAVIGATION")
 	for _, s := range visualSections {
 		lines = append(lines, fmt.Sprintf("  %-12d %s", visualNumber(s), s))
 	}
 	lines = append(lines,
-		"  Tab / ⇧Tab  Next / previous section", "  ↑↓ / jk      Select row", "  /            Search; Enter accepts; Esc clears", "  Enter / r    Inspect / refresh", "  ? / Esc      Close help / pane", "  q / Ctrl+C   Quit (outside text inputs)", "", "INPUTS / CONFIRMATION", "  ← → Home End Move caret; insert / paste at caret", "  Backspace Del Remove whole grapheme; Ctrl+U clear", "  Tab / ⇧Tab  Fields / buttons; Enter uses focused button", "  OK / Cancel  Cancel is focused by default", "", "COMPOSE SOURCE", "  Source / e   Review ordered paths before Preview", "  Attach       Associate EXISTING local files only", "  Edit / e     Edit preview; Ctrl+S explicitly saves", "  Esc          Close; dirty text asks before discard", "", "HOST METRICS", "  Host CPU/RAM samples run independently every 5s.", "  --refresh-interval=0 stops resource polling only.", "  Failures back off to 60s; unsupported hosts stop.", "", "ABOUT DOCKDOCK", "  dockdock "+buildinfo.DisplayVersion, "  dockdock --about prints the supplied ASCII logo.", "", "SAFETY", "  Raw source / logs may contain secrets; opt-in only.", "  Save never runs Up, restart or build.", "  No force / prune; existing containers/projects only.")
+		"  Tab / ⇧Tab  Next / previous section", "  ↑↓ / jk      Select row", "  /            Search; Enter accepts; Esc clears", "  Enter / r    Inspect / refresh", "  ? / Esc      Close help / pane", "  q / Ctrl+C   Quit (outside text inputs)", "", "INPUTS / CONFIRMATION", "  ← → Home End Move caret; insert / paste at caret", "  Backspace Del Remove whole grapheme; Ctrl+U clear", "  Tab / ⇧Tab  Fields / buttons; Enter uses focused button", "  OK / Cancel  Cancel is focused by default", "", "COMPOSE SOURCE", "  Source / e   Review ordered paths before Preview", "  Attach       Associate EXISTING local files only", "  Edit / e     Edit preview; Ctrl+S explicitly saves", "  Esc          Close; dirty text asks before discard", "", "HOST METRICS", "  Host CPU/RAM samples run independently every 5s.", "  --refresh-interval=0 stops resource polling only.", "  Failures back off to 60s; unsupported hosts stop.", "", "ABOUT DOCKDOCK", "  dockdock "+buildinfo.DisplayVersion, "  dockdock --about prints the supplied ASCII logo.", "", "SAFETY", "  Raw source / logs may contain secrets; opt-in only.", "  Save never runs Up, restart or build.", "  Force-removing resources is disabled; unused Buildx cache prune needs confirmation.")
 	return strings.Join(lines, "\n")
 }
 
@@ -124,6 +124,10 @@ func (m *Model) paneKey(k string) tea.Cmd {
 	case "r":
 		if m.pane.mode != "help" && !m.pane.loading {
 			return m.openPane(m.pane.mode)
+		}
+	case "p":
+		if m.pane.mode == "disk" && !m.pane.loading {
+			return m.prepareDraft(docker.Draft{Kind: "builder.cache.prune", Endpoint: m.endpoint})
 		}
 	}
 	return nil

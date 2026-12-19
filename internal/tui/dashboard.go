@@ -321,6 +321,10 @@ func (m *Model) mouseClick(h hitRegion) tea.Cmd {
 		if m.pane.mode == "disk" && !m.pane.loading {
 			return m.openPane("disk")
 		}
+	case h.id == "disk-prune":
+		if m.pane.mode == "disk" && !m.pane.loading {
+			return m.prepareDraft(docker.Draft{Kind: "builder.cache.prune", Endpoint: m.endpoint})
+		}
 	case h.id == "close":
 		m.closePane()
 	case strings.HasPrefix(h.id, "action:"):
@@ -619,6 +623,7 @@ func (m *Model) View() tea.View {
 				disabled = "Disk usage is loading"
 			}
 			c.button(px+2, py+ph-2, "Refresh", hitRegion{id: "pane-refresh", token: m.modalID, disabled: disabled})
+			c.button(px+17, py+ph-2, "Prune Builder Cache", hitRegion{id: "disk-prune", token: m.modalID, disabled: disabled})
 		}
 	}
 	if m.pending != nil {

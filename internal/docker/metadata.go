@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/moby/moby/client"
 )
 
 type Port struct {
@@ -62,6 +64,43 @@ func (d Docker) containerMetadata(ctx context.Context, rows []Resource) (map[str
 	result := map[string]containerMetadata{}
 	if len(rows) > 4096 {
 		return result, fmt.Errorf("container metadata exceeds 4096-container bound")
+	}
+	if _, production := d.Exec.(Process); production {
+		a, release, err := d.sdkClient()
+		if err != nil {
+			return result, err
+		}
+		defer release()
+		for _, row := range rows {
+			v, err := a.client.ContainerInspect(ctx, row.ID, client.ContainerInspectOptions{})
+			if err != nil {
+				return result, err
+			}
+			c := v.Container
+			if c.ID != row.ID || c.Name == "" || !fullImageID(c.Image) || c.State == nil || c.Config == nil || c.NetworkSettings == nil || result[c.ID].ID != "" {
+				return result, fmt.Errorf("incomplete/changed container metadata")
+			}
+			m := containerMetadata{ID: c.ID, Name: strings.TrimPrefix(c.Name, "/"), ImageID: c.Image, State: string(c.State.Status), Health: "no-healthcheck"}
+			if c.State.Health != nil {
+				m.Health = HealthEnum(string(c.State.Health.Status))
+			}
+			ports, err := json.Marshal(c.NetworkSettings.Ports)
+			if err != nil {
+				return result, err
+			}
+			if err = json.Unmarshal(ports, &m.Ports); err != nil {
+				return result, err
+			}
+			exposed, err := json.Marshal(c.Config.ExposedPorts)
+			if err != nil {
+				return result, err
+			}
+			if err = json.Unmarshal(exposed, &m.Exposed); err != nil {
+				return result, err
+			}
+			result[c.ID] = m
+		}
+		return result, nil
 	}
 	// Fixed-size argv batches, not one process per row. A single missing/changed
 	// identity invalidates completeness; callers must never infer unused from it.
@@ -202,6 +241,14 @@ func applyContainerMetadata(rows []Resource, meta map[string]containerMetadata, 
 }
 
 func (d Docker) enrichImageUsage(ctx context.Context, rows []Resource) []Resource {
+	if _, production := d.Exec.(Process); production {
+		containers, err := d.ListBase(ctx, Containers)
+		var meta map[string]containerMetadata
+		if err == nil {
+			meta, err = d.containerMetadata(ctx, containers)
+		}
+		return applyImageUsage(rows, meta, err)
+	}
 	data, err := d.run(ctx, "container", "ls", "--all", "--no-trunc", "--format", "{{json .}}")
 	var containers []Resource
 	var meta map[string]containerMetadata
