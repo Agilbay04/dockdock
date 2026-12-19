@@ -1,27 +1,27 @@
 # Key-feature gallery
 
-Six user-provided screenshots showing **dockdock v1.3.0** connected to the SSH
-server alias `my-server`. These replace the previous locally generated PTY
-captures and add the remote Compose editor. The images are converted from the
-supplied JPEGs to PNG without resizing; they are not new agent-generated captures.
+Five **dockdock v1.4.0** screenshots captured directly from a native **GNOME
+Terminal** window connected to the owner's current **Local/default** Docker
+engine. These are real terminal-window pixels, not a PTY re-render, HTML mockup,
+or invented/test-fixture data. The previous v1.3.0 SSH screenshots are replaced.
 
-SSH endpoint values and the personal remote source path are covered with opaque
-redactions. The Compose example contains an environment-variable reference for
-its API key, not a resolved credential. Other displayed resources and image
-references are retained from the supplied screenshots. Resource counts and host
-CPU/RAM values belong to the captured server session.
+Only read-only views and the contextual Actions menu were opened. No lifecycle,
+source-write, build, pull/push, or prune operation was submitted. All 20 existing
+container identities, states, start/finish times and restart counters were
+compared before and after and remained unchanged. Application configuration was
+isolated, and the temporary terminal session was closed after capture.
 
-The editor is explicitly **UNSAVED** and shows **Save only; no Up/restart/build**.
-Neither that image nor the Actions menu is evidence of a completed save or
-lifecycle operation. The visible version is v1.3.0; the capture binary's hash was
-not independently measured, so the previous PTY payload hash is not attributed
-to these screenshots.
+Resource counts, sizes and host CPU/RAM are observations at capture time; they
+are not fixture-only totals or cross-platform benchmark results. Tagged image
+rows and unique image counts can differ. No logs, environment values, source
+files, credentials, private endpoints or personal paths were captured. No
+redactions or rescaling were necessary; metadata was removed without altering
+any decoded pixels.
 
-- [Containers](containers.png): SSH dashboard, host CPU/RAM and selected stopped Garage UI container.
-- [Connections](connections.png): Local/default and saved SSH connection, with endpoint values redacted.
-- [Compose editor](compose-editor.png): unsaved remote Docling source buffer, with source path redacted.
-- [Actions](actions.png): contextual menu for stopped Garage UI, including available and disabled actions.
-- [Images](images.png): image sizes and usage, including Mailpit used by an exited container.
-- [Inspect](inspect.png): Garage UI identity, exited state, exit code, health and exposed port.
+- [Containers](containers.png): 20 existing containers loaded, with the running, healthy ceki-ceki container selected.
+- [Disk Usage](disk-usage.png): Docker-reported resource sizes and reclaimable space; the prune button is shown but was not invoked.
+- [Actions](actions.png): enabled and disabled actions for the running ceki-ceki container; not evidence of executing an operation.
+- [Images](images.png): 29 tagged image rows loaded, with Mailpit selected and used by its existing exited container.
+- [Inspect](inspect.png): read-only ceki-ceki identity, public image reference, running/healthy state and loopback port.
 
-[Image hashes and capture provenance](captures.json) · [Project README](../../README.md)
+[Image hashes and measured capture provenance](captures.json) · [Project README](../../README.md)

@@ -82,32 +82,28 @@ The CI matrix covers native Linux/macOS unit, race, vet and offline installer ch
 
 ## Screenshots
 
-Six user-provided screenshots of dockdock v1.3.0 connected to an SSH server, including the remote Compose editor. SSH endpoint values and the personal source path are redacted; resource counts reflect the captured server. [Capture index](docs/screenshots/README.md).
+Five screenshots of **dockdock v1.4.0** captured directly from GNOME Terminal against the owner's existing local Docker resources—not test fixtures or a rendered mockup. Only read-only views and the Actions menu were opened; container identities, states, start/finish times and restart counts were verified unchanged. Counts and host CPU/RAM are observations from that session. [Capture index](docs/screenshots/README.md).
 
-**Containers** — a selected container, showing continuous row highlighting and the Selected summary panel.
+**Containers** — the live inventory with the running, healthy ceki-ceki container selected.
 
-![Containers dashboard](docs/screenshots/containers.png)
+![Containers dashboard in a native terminal](docs/screenshots/containers.png)
 
-**Connections** — the Connections manager listing the local engine and saved SSH contexts, with Test/Connect/Add/Edit/Remove actions and the active endpoint in the header.
+**Disk Usage** — Docker-reported sizes and reclaimable space. The prune control is visible but was not invoked.
 
-![Connections manager](docs/screenshots/connections.png)
+![Read-only Disk Usage snapshot](docs/screenshots/disk-usage.png)
 
 <details>
-<summary>Compose editor, Actions, Images and Inspect</summary>
+<summary>Actions, Images and Inspect</summary>
 
-**Compose editor** — remote Docling source editing in an unsaved buffer. Save writes the source only; it does not run Up, restart or build.
-
-![Remote Compose source editor with unsaved changes](docs/screenshots/compose-editor.png)
-
-**Actions** — context-aware lifecycle actions (available and disabled states) for a stopped container; the screenshot shows the menu, not an executed operation.
+**Actions** — available and disabled actions for a running container; this is a menu, not an executed operation.
 
 ![Contextual Actions menu](docs/screenshots/actions.png)
 
-**Images** — the server's image listing, showing image details, disk size, and container usage (including stopped containers).
+**Images** — current image references, sizes and container usage, including Mailpit used by an exited container.
 
 ![Images view and usage summary](docs/screenshots/images.png)
 
-**Inspect** — formatted, read-only configuration and runtime details for a selected container.
+**Inspect** — read-only ceki-ceki identity, image, running/healthy state and loopback port.
 
 ![Container Inspect view](docs/screenshots/inspect.png)
 

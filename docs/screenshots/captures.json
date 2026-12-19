@@ -1,86 +1,52 @@
 {
-  "version": "1.3.0",
-  "source": "User-provided screenshots",
-  "binary_sha256": null,
-  "binary_provenance": "Visible v1.3.0 label; capture binary hash not independently measured. Previous exact-payload PTY provenance does not apply to these images.",
-  "provenance": "Six screenshots supplied by the user showing an SSH session to my-server. Converted from JPEG to PNG without resizing; endpoint values and personal remote source path covered with opaque redactions. Original resource names and public image references otherwise retained. Remote Compose editor is UNSAVED and shows Save-only semantics; screenshots do not establish a completed save or lifecycle operation. CPU/RAM and resource counts are observations from the captured server session.",
+  "version": "1.4.0",
+  "source": "Native GNOME Terminal window captures of the released binary against the existing local Docker daemon",
+  "captured_at": "2026-12-19T09:39:04.749155+00:00",
+  "binary_sha256": "89d920aa7044e89d8318fa8d710966f223e6a1dcbe5fc8bcc2aae8e25a5f8887",
+  "release_commit": "d9caa8b04b8ff572838329472c05b89d00fdec65",
+  "capture_method": "Native X11 GNOME Terminal window pixels, running dockdock inside an isolated tmux session; not a PTY re-render, HTML mockup, fixture, or synthesized output.",
+  "session": "Local/default; isolated application config and manual-only resource refresh. Existing container set/state/start/finish/restart counters verified unchanged before and after. No start/stop/restart/create/delete/prune, logs, source editor, or credential view was used.",
+  "provenance": "Current Docker resources used with the owner's explicit authorization. Counts and CPU/RAM are real observations at capture time. No visual redactions or rescaling were needed; image metadata was stripped without changing decoded pixels.",
   "captures": [
     {
       "file": "containers.png",
-      "sha256": "802896ca75056bc5bc6ebd9bcdd23711961a033d162d399449f3bd22d2662e38",
-      "width": 1280,
-      "height": 668,
-      "stage": "Containers dashboard connected to my-server over SSH, with host CPU/RAM, selected stopped garage-ui container and Selected details.",
-      "redactions": []
-    },
-    {
-      "file": "connections.png",
-      "sha256": "22a6841e2097321ec0755fab2c88c3e3802126c326b2cff2c6536bad3313c3fc",
-      "width": 1280,
-      "height": 666,
-      "stage": "Connections manager listing Local/default and saved my-server SSH context; SSH endpoint values redacted.",
-      "redactions": [
-        {
-          "region": [
-            515,
-            48,
-            736,
-            66
-          ],
-          "reason": "SSH endpoint fully covered with opaque fill; replaces supplied pixelation."
-        },
-        {
-          "region": [
-            474,
-            95,
-            720,
-            113
-          ],
-          "reason": "SSH endpoint fully covered with opaque fill; replaces supplied pixelation."
-        }
-      ]
-    },
-    {
-      "file": "actions.png",
-      "sha256": "bfc28674d085cb44c9119650036b607cd7af6ef3139ea937dc190d8b7f214f17",
-      "width": 1280,
-      "height": 671,
-      "stage": "Contextual Actions menu for stopped garage-ui; available and disabled actions are visible. Screenshot is a menu, not evidence of executing an action.",
-      "redactions": []
-    },
-    {
-      "file": "images.png",
-      "sha256": "4078454c14a377c21eceedf267e9b54941c95fe28e6540e976690f9e66e048eb",
-      "width": 1280,
-      "height": 668,
-      "stage": "Image listing with sizes and container usage, including the selected Mailpit image used by an exited container.",
+      "sha256": "c59c35de24957fdd9afa1dd241ea21a1833e4cce00223f47944e5fa16423d778",
+      "width": 1325,
+      "height": 867,
+      "stage": "Live Local/default Containers dashboard: 20 existing containers loaded, with the running healthy ceki-ceki container selected.",
       "redactions": []
     },
     {
       "file": "inspect.png",
-      "sha256": "81fc2ffa90be97ee75508265ba7d757c710b34f2443790bc37a22022620b4051",
-      "width": 1280,
-      "height": 668,
-      "stage": "Read-only Inspect details for garage-ui: full identity, exited state, exit code, health and exposed port.",
+      "sha256": "fc274dcb0377b102c990d71537818726ffbf36836cc047b07f9d9616c0d65611",
+      "width": 1325,
+      "height": 867,
+      "stage": "Read-only Inspect of the existing ceki-ceki container: immutable identity, public image reference, running/healthy state and loopback port.",
       "redactions": []
     },
     {
-      "file": "compose-editor.png",
-      "sha256": "bde83673a4d9d9ac9e20d73d821279cbde1a859588b79bc7b2cd83a697f87eba",
-      "width": 1280,
-      "height": 666,
-      "stage": "Remote Docling Compose source editor on my-server in UNSAVED state; source path redacted. Save-only warning is visible; screenshot does not demonstrate Save or deployment.",
-      "redactions": [
-        {
-          "region": [
-            28,
-            47,
-            720,
-            64
-          ],
-          "reason": "Entire personal remote source path covered with opaque fill."
-        }
-      ]
+      "file": "actions.png",
+      "sha256": "6fa4d95df126579acf9c145ebb2537f6df75d0534f4cf0d03f2954ef7c020f10",
+      "width": 1325,
+      "height": 867,
+      "stage": "Contextual Actions menu for the running ceki-ceki container, showing enabled and disabled states. No action was submitted.",
+      "redactions": []
+    },
+    {
+      "file": "images.png",
+      "sha256": "5dfd59b9f58243320f05d1b3953e7425e855da62750e920e6da71d1ef4fcca12",
+      "width": 1325,
+      "height": 867,
+      "stage": "Live image inventory: 29 tagged rows loaded, with Mailpit selected and usage by its existing exited container.",
+      "redactions": []
+    },
+    {
+      "file": "disk-usage.png",
+      "sha256": "602cd7371e663a374b7fcb063fc999142c04122defc7f81dfc1f40d6a778908a",
+      "width": 1325,
+      "height": 867,
+      "stage": "Read-only Disk Usage snapshot reported by the current local Docker daemon. Prune Builder Cache is visible but was not invoked; resource totals are host-wide observations.",
+      "redactions": []
     }
   ]
 }
