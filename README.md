@@ -6,6 +6,12 @@
 
 A mouse-enabled terminal dashboard for Docker containers, Compose projects, images, volumes and networks. One Go binary, no browser, web server or background service. Engine operations use the **official Docker Go SDK** (`github.com/moby/moby/client` and BuildKit) over your selected endpoint (Unix socket, Windows named pipe, or SSH), while Compose orchestration, context management, and remote file editing use the Docker CLI / OpenSSH.
 
+**Quick navigation**
+
+- [Install and run](#install-and-run) · [Screenshots](#screenshots)
+- [How dockdock works](#how-dockdock-works) · [Connections](#connections) · [Workflows](#workflows)
+- [Keyboard and mouse](#keyboard-and-mouse) · [Safety and privacy](#safety-and-privacy) · [Read-only CLI](#read-only-cli) · [Development and CI](#development-and-ci)
+
 ## Install and run
 
 ### Quick per-user installation (download → review → run)
@@ -63,10 +69,10 @@ The download commands above select the latest stable release. Pinning an older
 v1.0.x release retains that helper's original completion output and Unix manual
 PATH behavior; previous release assets are never replaced.
 
-[Quick-install options, full-path verification and PATH setup](INSTALL.md#quick-online-installation)
-· [Manual installation, no Python](INSTALL.md#manual-installation-no-python)
-· [Troubleshooting](INSTALL.md#if-a-command-does-not-work)
-· [Upgrade / uninstall](INSTALL.md#upgrade)
+- [Quick-install options, full-path verification and PATH setup](INSTALL.md#quick-online-installation)
+- [Manual installation, no Python](INSTALL.md#manual-installation-no-python)
+- [Troubleshooting](INSTALL.md#if-a-command-does-not-work)
+- [Upgrade / uninstall](INSTALL.md#upgrade)
 
 After installation and PATH setup:
 
@@ -82,7 +88,7 @@ The CI matrix covers native Linux/macOS unit, race, vet and offline installer ch
 
 ## Screenshots
 
-Five screenshots of **dockdock v1.4.0** captured directly from GNOME Terminal against the owner's existing local Docker resources—not test fixtures or a rendered mockup. Only read-only views and the Actions menu were opened; container identities, states, start/finish times and restart counts were verified unchanged. Counts and host CPU/RAM are observations from that session. [Capture index](docs/screenshots/README.md).
+Seven screenshots of **dockdock v1.4.0** captured directly from GNOME Terminal. The five Docker resource views show the owner's existing local resources; the Compose preview and editor use a neutral sample source. Counts and host CPU/RAM are observations from the resource-view session. [Capture index](docs/screenshots/README.md).
 
 **Containers** — the live inventory with the running, healthy ceki-ceki container selected.
 
@@ -91,6 +97,14 @@ Five screenshots of **dockdock v1.4.0** captured directly from GNOME Terminal ag
 **Disk Usage** — Docker-reported sizes and reclaimable space. The prune control is visible but was not invoked.
 
 ![Read-only Disk Usage snapshot](docs/screenshots/disk-usage.png)
+
+**Compose source preview** — inspect a neutral Compose file before editing; its private scratch path is redacted.
+
+![Compose source preview](docs/screenshots/compose-preview.png)
+
+**Compose source editor** — an unsaved change in the same sample; saving is explicit and does not apply the project.
+
+![Compose source editor with an unsaved change](docs/screenshots/compose-edit.png)
 
 <details>
 <summary>Actions, Images and Inspect</summary>

@@ -1,12 +1,13 @@
 {
   "version": "1.4.0",
-  "source": "Native GNOME Terminal window captures of the released binary against the existing local Docker daemon",
-  "captured_at": "2026-12-19T09:39:04.749155+00:00",
+  "source": "Native GNOME Terminal captures: existing local Docker resource views and a neutral Compose sample",
+  "resource_views_captured_at": "2026-12-19T09:39:04.749155+00:00",
+  "compose_views_capture_date": "2026-12-21",
   "binary_sha256": "89d920aa7044e89d8318fa8d710966f223e6a1dcbe5fc8bcc2aae8e25a5f8887",
   "release_commit": "d9caa8b04b8ff572838329472c05b89d00fdec65",
-  "capture_method": "Native X11 GNOME Terminal window pixels, running dockdock inside an isolated tmux session; not a PTY re-render, HTML mockup, fixture, or synthesized output.",
-  "session": "Local/default; isolated application config and manual-only resource refresh. Existing container set/state/start/finish/restart counters verified unchanged before and after. No start/stop/restart/create/delete/prune, logs, source editor, or credential view was used.",
-  "provenance": "Current Docker resources used with the owner's explicit authorization. Counts and CPU/RAM are real observations at capture time. No visual redactions or rescaling were needed; image metadata was stripped without changing decoded pixels.",
+  "capture_method": "Native X11 GNOME Terminal window pixels, running dockdock inside isolated tmux sessions; not a PTY re-render or HTML mockup.",
+  "session": "Resource views use existing Local/default Docker resources and isolated application config. Compose views use a neutral sample attached through isolated config; the editor change was discarded without Save. Container identities, states, start/finish times and restart counters were unchanged before and after each session. No lifecycle, build, pull/push or prune operation was submitted.",
+  "provenance": "Five resource views show existing Docker data; two Compose views show a neutral sample with the private scratch source path covered by an opaque redaction. Counts and CPU/RAM reflect the resource-view session. Images are not rescaled.",
   "captures": [
     {
       "file": "containers.png",
@@ -47,6 +48,24 @@
       "height": 867,
       "stage": "Read-only Disk Usage snapshot reported by the current local Docker daemon. Prune Builder Cache is visible but was not invoked; resource totals are host-wide observations.",
       "redactions": []
+    },
+    {
+      "file": "compose-preview.png",
+      "sha256": "38bbf576829a759ca691e47f3ba54b9023dde8dab02474ea75c13c59ae4e9d79",
+      "width": 1296,
+      "height": 887,
+      "stage": "Preview of a neutral Compose sample; private scratch source path redacted.",
+      "capture_session": "compose-neutral-sample",
+      "redactions": [{"region": [46, 66, 735, 82], "reason": "Private scratch source path covered with opaque fill."}]
+    },
+    {
+      "file": "compose-edit.png",
+      "sha256": "93c9bcbca729ca7bb5ccc999bfe3f6f6bd0bf46357beb38a42ce53ba0513e2a5",
+      "width": 1296,
+      "height": 887,
+      "stage": "Editor showing an unsaved change to the neutral Compose sample; edit discarded without Save.",
+      "capture_session": "compose-neutral-sample",
+      "redactions": [{"region": [46, 66, 735, 82], "reason": "Private scratch source path covered with opaque fill."}]
     }
   ]
 }
