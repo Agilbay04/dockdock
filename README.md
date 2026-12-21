@@ -8,9 +8,15 @@ A mouse-enabled terminal dashboard for Docker containers, Compose projects, imag
 
 **Quick navigation**
 
-- [Install and run](#install-and-run) · [Screenshots](#screenshots)
-- [How dockdock works](#how-dockdock-works) · [Connections](#connections) · [Workflows](#workflows)
-- [Keyboard and mouse](#keyboard-and-mouse) · [Safety and privacy](#safety-and-privacy) · [Read-only CLI](#read-only-cli) · [Development and CI](#development-and-ci)
+- [Install and run](#install-and-run)
+- [Screenshots](#screenshots)
+- [How dockdock works](#how-dockdock-works)
+- [Connections](#connections)
+- [Workflows](#workflows)
+- [Keyboard and mouse](#keyboard-and-mouse)
+- [Safety and privacy](#safety-and-privacy)
+- [Read-only CLI](#read-only-cli)
+- [Development and CI](#development-and-ci)
 
 ## Install and run
 
