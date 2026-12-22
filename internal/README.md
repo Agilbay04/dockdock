@@ -37,7 +37,7 @@ these ownership rules, and the Go compiler rejects import cycles.
   It invokes backend contracts, not a host shell. Interactive Exec still uses
   Bubble Tea's terminal handoff with the backend-prepared Docker command.
 - **`safetext`** contains shared terminal-safe string transformations, without
-  Docker or UI dependencies. **`buildinfo`** contains the shared `1.0.0` version.
+  Docker or UI dependencies. **`buildinfo`** contains the shared `1.5.0` version.
 
 Tests live alongside the package whose behavior they exercise. Mixed historical
 files were split by test responsibility; existing assertions were retained.
@@ -59,19 +59,28 @@ image removal or orphan removal. It preserves volumes and explicit local-source
 associations. This refactor adds no volume-deleting action. Source Preview,
 Edit and explicit Save remain separate from Up/Down and never apply changes.
 
-## Explicit local Compose workflows
+## Compose attachment and local creation
 
 Containers remain existing-only. Compose additionally supports **Attach directory**
 (`A`) and **Create Compose** (`n`) in Actions and as mouse controls. This policy
 supersedes the earlier Compose existing-only restriction; selected-project
 Source → Attach existing remains a separate fixed-target association workflow.
 
-- Attach directory accepts a project name, existing clean absolute directory,
-  and 1–16 ordered existing regular files (default `["compose.yaml"]`). It rejects
-  symlink parents, records only approved paths plus endpoint identity in the
-  private 0600 registry, and lists local bindings even without daemon resources.
-  Fresh discovery rejects duplicate project names; approval rechecks the endpoint,
-  source fingerprints, directory and registry state.
+- Attach directory accepts a name, existing clean absolute directory and 1–16
+  ordered regular files (default `["compose.yaml"]`). For local connections it
+  retains local Attach behavior. For a supported named SSH context the same
+  control requires literal POSIX paths confined to the reviewed server directory.
+  The pinned, bounded helper proves regular non-symlink files without reading
+  their contents or writing to the server. Review names the SSH target and
+  defaults to Cancel. Approval repeats the proof and fresh duplicate discovery,
+  then publishes only endpoint, path and source-scope metadata. Host-only SSH
+  and unsupported endpoints never fall back to local Attach.
+- Registry rows survive refresh/restart without Docker resources. Legacy entries
+  without a source scope remain client-local. Scope and ordered paths participate
+  in exact binding checks; server entries use Remote Compose/Source, and
+  Unregister removes only their private metadata. A persistent advisory lock
+  serializes cooperating registry writers; discovery and server-file proof are
+  point-in-time checks, not an atomic transaction with the server or daemon.
 - Create Compose accepts a name and a new clean absolute directory whose parent
   already exists. Review displays the exact directory/file scope and defaults to
   Cancel. Approval opens the syntax-colored editor immediately with the safe

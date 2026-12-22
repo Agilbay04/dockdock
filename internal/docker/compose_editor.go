@@ -58,6 +58,9 @@ func (d Docker) validateComposeSelection(ctx context.Context, p ComposeProject, 
 	if p.Endpoint != d.Endpoint.Identity() || !projectName.MatchString(p.Name) {
 		return fmt.Errorf("Compose source mapping invalid; reopen Source or Attach existing files")
 	}
+	if source && p.SourceScope == ComposeSourceServer {
+		return fmt.Errorf("Compose source is on the SSH server; use Remote Compose")
+	}
 	if !p.Registered {
 		if source && d.Endpoint.Remote() {
 			return fmt.Errorf("Remote Compose source requires an explicit local binding; Attach existing local files")

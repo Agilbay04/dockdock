@@ -80,6 +80,41 @@ def check_parent(path, name, chain):
         os.close(fresh_fd)
 
 
+def probe(req):
+    # Attach proves metadata only. Hold all opened versions until the ordered
+    # set is checked again; no source contents are read or returned.
+    directory, paths = req['directory'], req['files']
+    if not isinstance(paths, list) or not 1 <= len(paths) <= 16 or len(set(paths)) != len(paths):
+        raise ValueError()
+    opened = []
+    try:
+        for path in paths:
+            if not path.startswith(directory + '/') or len(path) > 512:
+                raise ValueError()
+            fd, name, chain = parent(path)
+            try:
+                # Reject special file types before open, and recheck the actual fd.
+                before = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                if not stat.S_ISREG(before.st_mode) or before.st_size > LIMIT or before.st_nlink != 1:
+                    raise ValueError()
+                f = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+            except BaseException:
+                os.close(fd)
+                raise
+            opened.append((path, fd, name, chain, f, identity(before)))
+        versions = []
+        for path, fd, name, chain, f, before in opened:
+            check_parent(path, name, chain)
+            if before != identity(os.fstat(f)) or before != identity(os.stat(name, dir_fd=fd, follow_symlinks=False)):
+                raise ValueError()
+            versions.append({'chain': chain, 'file': before})
+        return {'ok': True, 'version': versions}
+    finally:
+        for _, fd, _, _, f, _ in opened:
+            os.close(f)
+            os.close(fd)
+
+
 def remove_owned(fd, name, info):
     if name is None:
         return
@@ -190,6 +225,8 @@ def main():
     if len(raw) > WIRE_LIMIT:
         raise ValueError()
     req = json.loads(raw)
+    if req['op'] == 'probe':
+        return probe(req)
     if req['op'] not in ('read', 'save'):
         raise ValueError()
     fd, name, chain = parent(req['path'])

@@ -68,6 +68,9 @@ func (d Docker) Detail(ctx context.Context, r Resource) (string, error) {
 			return "", fmt.Errorf("missing Compose metadata")
 		}
 		p := r.Project
+		if p.SourceScope == ComposeSourceServer {
+			return safetext.Safe("Project: " + p.Name + "\nServer directory: " + p.Directory + "\nFiles: " + strings.Join(p.Files, ", ") + "\nExplicit SSH association: true\n" + r.Summary), nil
+		}
 		return safetext.Safe("Project: " + p.Name + "\nLocal directory: " + p.Directory + "\nFiles: " + strings.Join(p.Files, ", ") + fmt.Sprintf("\nExplicit local association: %v", p.Registered) + "\n" + r.Summary), nil
 	}
 	if _, production := d.Exec.(Process); production {

@@ -2,7 +2,6 @@ package docker
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -17,11 +16,13 @@ func registryState(store *Registry) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	b, _ := json.Marshal(projects)
-	return fmt.Sprintf("%x", sha256.Sum256(b)), nil
+	return projectsState(projects), nil
 }
 
 func (d Docker) prepareCompose(ctx context.Context, draft Draft) (Operation, error) {
+	if draft.Kind == "compose.local.attach" && d.Endpoint.Remote() {
+		return d.prepareServerAttach(ctx, draft)
+	}
 	o := Operation{Draft: draft, Budget: 30 * time.Second}
 	v := draft.Values
 	if draft.Kind == "compose.unregister" {
@@ -34,6 +35,9 @@ func (d Docker) prepareCompose(ctx context.Context, draft Draft) (Operation, err
 	if draft.Kind == "compose.attach" {
 		if draft.Resource.Project == nil || draft.Resource.Kind != Compose || draft.Resource.Name != draft.Resource.Project.Name || draft.Resource.Target != draft.Resource.Project.Name {
 			return o, fmt.Errorf("select an existing unchanged Compose project")
+		}
+		if draft.Resource.Project.SourceScope == ComposeSourceServer {
+			return o, fmt.Errorf("unregister the on-server source before associating local files")
 		}
 		if err := d.validateComposeSelection(ctx, *draft.Resource.Project, false); err != nil {
 			return o, err

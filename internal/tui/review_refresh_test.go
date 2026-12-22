@@ -38,8 +38,14 @@ func TestCancelledRemoteComposeReconcilesAgainAfterLateCompletion(t *testing.T) 
 			defer m.Close()
 			m.section = docker.Compose
 			m.completedAt[docker.Compose] = time.Now()
-			m.remote = &remoteComposeState{project: *r.Project, resource: r, mode: "verb", verb: "up"}
-			cmd := m.remoteComposeSubmit()
+			m.rows[docker.Compose] = []docker.Resource{r}
+			m.selected[docker.Compose] = r.Key
+			key(m, "u")
+			key(m, "tab")
+			cmd := key(m, "enter")
+			if cmd == nil {
+				t.Fatal("dashboard Up did not schedule the approved server action")
+			}
 			done := make(chan tea.Msg, 1)
 			go func() { done <- cmd() }()
 			<-b.started
@@ -86,7 +92,8 @@ func TestLateCancelledRemoteCompletionCannotRefreshDifferentEndpoint(t *testing.
 	m := NewModel(context.Background(), b, "lab", "old")
 	defer m.Close()
 	m.section = docker.Compose
-	m.remote = &remoteComposeState{project: *r.Project, mode: "verb", verb: "up"}
+	m.rows[docker.Compose] = []docker.Resource{r}
+	m.remote = &remoteComposeState{project: *r.Project, resource: r, connection: b.ActiveConnection(), mode: "verb", verb: "up"}
 	cmd := m.remoteComposeSubmit()
 	late := cmd()
 	key(m, "esc")
@@ -289,7 +296,7 @@ func TestFailedRemoteComposeReconcilesWithoutLosingError(t *testing.T) {
 			m.section = docker.Compose
 			m.rows[docker.Compose] = []docker.Resource{r}
 			m.completedAt[docker.Compose] = time.Now()
-			m.remote = &remoteComposeState{project: *r.Project, resource: r, mode: "verb", verb: "up"}
+			m.remote = &remoteComposeState{project: *r.Project, resource: r, connection: b.ActiveConnection(), mode: "verb", verb: "up"}
 			cmd := m.remoteComposeSubmit()
 			if cmd == nil {
 				t.Fatal("remote submit not dispatched")

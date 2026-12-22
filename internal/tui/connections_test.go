@@ -718,10 +718,15 @@ func TestConnectionsRemoteComposeHints(t *testing.T) {
 	b.active.Kind = "SSH"
 	m := NewModel(context.Background(), b, "remote-demo", "old")
 	m.section = docker.Compose
-	m.form = &operationForm{spec: extraSpecs(docker.Compose)[0], values: map[string]string{}}
+	key(m, "A")
 	text := ansi.Strip(m.View().Content)
-	if !strings.Contains(text, "Local files") || !strings.Contains(text, "server") {
-		t.Fatal("missing local-association/server-path hint", text)
+	if strings.Contains(text, "Local files only") || !strings.Contains(text, "Existing server directory") {
+		t.Fatal("missing on-server Attach hint", text)
+	}
+	key(m, "esc")
+	key(m, "n")
+	if text := ansi.Strip(m.View().Content); !strings.Contains(text, "Local files only") {
+		t.Fatal("Create should still describe local files", text)
 	}
 }
 func TestConnectionsRefreshRetainsCapturedSelection(t *testing.T) {

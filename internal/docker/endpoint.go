@@ -119,6 +119,9 @@ type Docker struct {
 
 func (d Docker) verify(ctx context.Context) error {
 	if d.Endpoint.Context != "" {
+		if d.Exec == nil {
+			return fmt.Errorf("pinned Docker context unavailable")
+		}
 		b, err := d.Exec.Run(ctx, "context", "inspect", d.Endpoint.Context)
 		if err != nil {
 			return err

@@ -65,6 +65,14 @@ func (m *Model) openSource() tea.Cmd {
 		m.status = "Local Compose file backend unavailable"
 		return nil
 	}
+	if m.remoteComposeCandidate(*r.Project) {
+		if reason := m.remoteComposeAvailability(); reason != "" {
+			m.status = reason
+			return nil
+		}
+		m.openRemoteCompose(r)
+		return nil
+	}
 	p := *r.Project
 	p.Files = append([]string{}, p.Files...)
 	m.invalidateStartupProbe()
@@ -72,17 +80,6 @@ func (m *Model) openSource() tea.Cmd {
 	m.menu = false
 	m.closePane()
 	m.modalID++
-	if m.remoteComposeCandidate(p) {
-		// Explicit remote mode for SSH-endpoint projects without local
-		// binding; never a silent fallback for local-authoritative sources.
-		if _, ok := m.backend.(remoteComposeProvider); !ok {
-			m.status = "Remote Compose backend unavailable"
-			return nil
-		}
-		m.sourceGeneration++
-		m.remote = &remoteComposeState{resource: r, project: p}
-		return nil
-	}
 	m.sourceGeneration++
 	m.source = &composeEditor{resource: r, project: p, picker: true, preview: true}
 	return nil

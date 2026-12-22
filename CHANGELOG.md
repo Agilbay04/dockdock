@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.0 — 2026-12-21
+
+### Added
+
+- **Auto Remote Attach:** on a named SSH Docker context, the existing **Attach directory** control accepts literal server-side paths, verifies the ordered files through the pinned read-only helper, shows the server/project/path review with **Cancel** selected by default, and persists metadata only. Local and explicit local-source workflows remain unchanged. Server registrations can be selected, opened in Remote Compose/Source, and unregistered without Docker resources; unsupported host-only or non-SSH endpoints fail closed.
+- The same explicit on-server review is used for Compose `up`, `down`, `start`, `stop`, `restart`, `ps`, and `logs` from the main Compose toolbar, Actions menu, and shortcuts. Fresh discovery and private-registry checks re-run before dispatch.
+
+### Fixed
+
+- SSH Compose operations no longer fail with the local-binding error before their server review. Remote `Ps` uses the existing metadata whitelist instead of exposing raw command arguments, and server-side Up/Down keep orphan removal disabled even when the server environment enables it.
+- Remote file and operation validation fails closed when the endpoint, project, ordered files, lifecycle eligibility, or private registry changes.
+
 ## 1.4.0 — 2026-12-18
 
 ### Added

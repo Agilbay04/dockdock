@@ -52,11 +52,11 @@ are supported.
 Default locations: `~/.local/bin/dockdock` (Linux/macOS) and
 `$env:LOCALAPPDATA\dockdock\bin\dockdock.exe` (Windows). Existing executables are
 refused; use `--force` / `-Force` only for an intentional upgrade. Pin a release
-with `--version v1.4.0` / `-Version v1.4.0`.
+with `--version v1.5.0` / `-Version v1.5.0`.
 
 ### PATH and completion output
 
-**v1.4.0 installers:**
+**v1.5.0 installers:**
 
 - **Linux/macOS:** automatically configure supported Bash, Zsh or Fish startup
   files for the selected user bin directory. Existing content is preserved;
@@ -219,15 +219,18 @@ scope.
 
 ### Compose on the SSH server
 
-For an existing discovered SSH project without a local source association,
-**Source** / `e` opens an explicit remote mode identifying the server and paths.
+For a project registered on the SSH server via **Attach directory**, or a
+discovered SSH project without a local source association, **Source** / `e`
+opens an explicit remote mode identifying the server and paths.
 Choose **Edit remote**, opt into preview, then Edit and Save. File operations use
 a fixed helper embedded in dockdock and sent over SSH; Compose contents are not
 downloaded into client-side transfer files. Save does not run Up, restart or
 rebuild. Choose **Up / Down / Start / Stop / Restart / Ps / Logs** separately and
 review the server, project, directory, ordered files and verb before approval.
 Lifecycle commands execute the server's `docker compose`, not the local Compose
-plugin. Explicit local associations keep the existing local-file workflow.
+plugin. If a live project with the same name reports different paths from the
+server registration, Compose actions are blocked rather than targeting it.
+Explicit local associations keep the existing local-file workflow.
 
 Requirements and limits:
 
@@ -290,12 +293,12 @@ Preview → **Edit** opens a multiline UTF-8 editor with display-only best-effor
 
 Two separate Compose actions are available; neither starts Docker resources:
 
-- **Attach directory** / browse-only `A`: approve a project name, an existing absolute local directory and ordered existing Compose files, without needing a running/discovered project. Store only the private binding; never run Up automatically. This is distinct from attaching replacement local files to an already selected discovered project.
+- **Attach directory** / browse-only `A`: enter a project name, an existing absolute directory and ordered existing Compose files. With a local connection these are local paths; with a supported named SSH context they are paths on that server. No running or discovered project is required. Review the location and ordered files (**Cancel** is the default). Approval stores only the private binding: no upload, server write, or Docker resource changes. The row stays available after refresh and restart; **Source** and supported Compose actions use the registered location.
 - **Create Compose** / browse-only `n`: review a project name and a **new, nonexistent directory** beneath an existing trusted parent; approval opens the syntax-highlighted multiline editor directly. No directory/file is written until explicit **Save**. Save creates the approved local directory and `compose.yaml`, plus private binding metadata; cancel/discard before Save leaves nothing. Review partial-save errors rather than assuming rollback. No Up, pull or build follows Save.
 
 ### Absolute directory input examples
 
-Enter or paste the **literal full local path**, without shell quotes. The directory inputs do not expand `~`, `$HOME`, environment variables or shell expressions. Spaces are accepted as part of the path; for example `/home/alex/projects/demo stack`. Examples are hints only, never prefilled values or instructions to create a directory.
+For local paths, enter or paste the **literal full path**, without shell quotes. The directory inputs do not expand `~`, `$HOME`, environment variables or shell expressions. Spaces are accepted in local paths; for example `/home/alex/projects/demo stack`. Examples are hints only, never prefilled values or instructions to create a directory.
 
 | Local OS | Absolute directory example |
 | --- | --- |
@@ -303,7 +306,9 @@ Enter or paste the **literal full local path**, without shell quotes. The direct
 | macOS | `/Users/alex/projects/demo-stack` |
 | Windows | `C:\Users\alex\projects\demo-stack` |
 
-For **Attach directory** and selected-project **Source → Attach existing**, the directory and selected Compose files must already exist locally; symlink parents are rejected. For **Create Compose**, the parent must already exist and the target directory must not exist. Nothing is created from a hint or from Review; the approved draft requires explicit editor Save. These are native-OS path examples, not a claim of native macOS/Windows runtime verification.
+For SSH Attach, use a clean absolute POSIX directory such as `/srv/demo` and 1–16 files inside it, for example `["compose.yaml","compose.prod.yaml"]`. The server helper accepts literal path components using ASCII letters, digits, `.`, `_`, `+`, or `-` (no leading `-`, spaces, symlinks, `.` or `..` components). It verifies the existing regular files over noninteractive OpenSSH using server Python 3 with POSIX filesystem support; it does not read file contents during Attach. An SSH `DOCKER_HOST` override needs a named context selected in **Connections** instead. Unsupported endpoints and failed SSH checks never fall back to local paths.
+
+Selected-project **Source → Attach existing** remains an explicit local association wherever offered; the local paths must already exist and symlink parents are rejected. **Create Compose** remains local: the parent must already exist and the target directory must not exist. Nothing is created from a hint or from Review; the approved draft requires explicit editor Save. The local path examples are not a claim of native macOS/Windows runtime verification.
 
 ### Unregister is not Down
 

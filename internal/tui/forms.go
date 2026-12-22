@@ -102,6 +102,13 @@ func (m *Model) openOperation(spec operationSpec, r docker.Resource) tea.Cmd {
 		m.status = "Select an unchanged resource first"
 		return nil
 	}
+	if r.Project != nil && m.remoteComposeCandidate(*r.Project) {
+		if button, ok := remoteComposeOperation(spec.kind); ok {
+			m.openRemoteCompose(r)
+			m.remote.operationKind = spec.kind
+			return m.remoteComposeAction(button)
+		}
+	}
 	m.menu = false
 	m.closePane()
 	m.modalID++
@@ -117,6 +124,15 @@ func (m *Model) openOperation(spec operationSpec, r docker.Resource) tea.Cmd {
 	}
 	if strings.HasPrefix(spec.kind, "view:") {
 		return m.openPane(strings.TrimPrefix(spec.kind, "view:"))
+	}
+	if spec.kind == "compose.local.attach" {
+		if provider, ok := m.backend.(connectionProvider); ok && provider.ActiveConnection().Kind == "SSH" {
+			spec.fields = append([]fieldSpec(nil), spec.fields...)
+			spec.fields[0].hint = "Associate server files even without Docker resources."
+			spec.fields[1].label = "Existing server directory (absolute)"
+			spec.fields[1].hint = "Server path, e.g. /srv/demo. No ~ expansion or local reads."
+			spec.fields[2].hint = "1–16 literal files under that server directory, in Compose order."
+		}
 	}
 	if len(spec.fields) == 0 {
 		return m.prepareDraft(docker.Draft{Kind: spec.kind, Resource: r, Values: map[string]string{}, Endpoint: m.endpoint})
@@ -383,7 +399,7 @@ func (m *Model) drawForm(c *canvas) {
 		c.region(px+2, y, pw-4, 2, hitRegion{id: fmt.Sprintf("field:%d", i), token: m.modalID})
 	}
 	hint := ""
-	if m.transport == "SSH" && (f.spec.kind == "compose.local.attach" || f.spec.kind == "compose.create") {
+	if m.transport == "SSH" && f.spec.kind == "compose.create" {
 		hint = "Local files only; bind-mount paths are on the server.\nAssociation is local; no remote file editor or implicit reads."
 	}
 	if f.focus < len(f.spec.fields) {

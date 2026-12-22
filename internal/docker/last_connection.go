@@ -65,7 +65,11 @@ func (s *LastStore) Read() (LastConnection, bool) {
 // privateLastInfo checks ownership from the descriptor's native stat. Platforms
 // without a Unix uid/private-mode contract (including native Windows) fail closed.
 func privateLastInfo(info os.FileInfo) bool {
-	if info == nil || info.Mode().Perm()&0077 != 0 || os.Getuid() < 0 {
+	return info != nil && info.Mode().Perm()&0077 == 0 && ownedUnixInfo(info)
+}
+
+func ownedUnixInfo(info os.FileInfo) bool {
+	if info == nil || os.Getuid() < 0 {
 		return false
 	}
 	v := reflect.ValueOf(info.Sys())

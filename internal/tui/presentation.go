@@ -110,6 +110,9 @@ func selectedFieldsMeta(r docker.Resource, meta metaDisplay) []string {
 			if p.Registered {
 				source = "Registered"
 			}
+			if p.SourceScope == docker.ComposeSourceServer {
+				source = "Registered on SSH server"
+			}
 			directory = knownValue(p.Directory)
 			files = fmt.Sprint(len(p.Files))
 		}

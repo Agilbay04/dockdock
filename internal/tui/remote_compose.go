@@ -17,11 +17,17 @@ type remoteComposeProvider interface {
 	RemoteComposeVerb(context.Context, docker.ComposeProject, string) (string, error)
 }
 
-// remoteComposeCandidate reports a Compose row on the SSH endpoint without
-// explicit local binding: the only case that may open the explicit remote
-// mode. Local binding (Attach/Register) always keeps local behavior.
+// remoteComposeCandidate classifies unbound SSH rows before checking channel
+// availability. A host-only override is still remote; it must not fall back to
+// local files. An explicit local binding always keeps local behavior.
 func (m *Model) remoteComposeCandidate(p docker.ComposeProject) bool {
-	if p.Registered || p.Endpoint != m.endpoint {
+	if p.Endpoint != m.endpoint {
+		return false
+	}
+	if p.SourceScope == docker.ComposeSourceServer {
+		return true // Never fall back to local execution if the channel is unavailable.
+	}
+	if p.Registered {
 		return false
 	}
 	provider, ok := m.backend.(connectionProvider)
@@ -31,18 +37,34 @@ func (m *Model) remoteComposeCandidate(p docker.ComposeProject) bool {
 	return provider.ActiveConnection().Kind == "SSH"
 }
 
+func (m *Model) remoteComposeAvailability() string {
+	provider, ok := m.backend.(connectionProvider)
+	if !ok || provider.ActiveConnection().Kind != "SSH" {
+		return "On-server Compose unavailable; reconnect via SSH"
+	}
+	if provider.ActiveConnection().Name == "" {
+		return "On-server Compose requires a named SSH Docker context, not DOCKER_HOST; use Connections"
+	}
+	if _, ok := m.backend.(remoteComposeProvider); !ok {
+		return "On-server Compose unavailable; reconnect via SSH"
+	}
+	return ""
+}
+
 // remoteComposeState is the explicit remote mode for one captured project:
 // edit remote source and run the fixed Compose verbs ON THE SERVER. It never
 // offers shell/exec UI or any file outside the captured project.
 type remoteComposeState struct {
-	resource  docker.Resource
-	project   docker.ComposeProject
-	mode      string // "", "verb"
-	verb      string
-	confirmOK bool
-	loading   bool
-	focus     int
-	err       string
+	resource      docker.Resource
+	project       docker.ComposeProject
+	connection    docker.Connection
+	operationKind string // nonempty for direct dashboard review; Cancel closes it
+	mode          string // "", "verb"
+	verb          string
+	confirmOK     bool
+	loading       bool
+	focus         int
+	err           string
 }
 
 type remoteComposeMsg struct {
@@ -65,6 +87,30 @@ var remoteComposeButtons = []struct{ label, id, verb string }{
 	{"Close", "remote-close", ""},
 }
 
+// Ordinary actions enter the same review as the existing remote panel, and
+// only its fixed verbs can take this route.
+func remoteComposeOperation(kind string) (button string, ok bool) {
+	for _, b := range remoteComposeButtons {
+		if b.verb != "" && kind == "compose."+b.verb {
+			return b.id, true
+		}
+	}
+	return "", false
+}
+
+func (m *Model) openRemoteCompose(r docker.Resource) {
+	p := *r.Project
+	p.Files = append([]string(nil), p.Files...)
+	r.Project = &p
+	m.invalidateStartupProbe()
+	m.filtering = false
+	m.menu = false
+	m.closePane()
+	m.sourceGeneration++
+	m.modalID++
+	m.remote = &remoteComposeState{resource: r, project: p, connection: m.backend.(connectionProvider).ActiveConnection()}
+}
+
 func (m *Model) closeRemoteCompose() tea.Cmd {
 	uncertain := m.remote != nil && m.remote.loading
 	if uncertain {
@@ -85,22 +131,33 @@ func (m *Model) closeRemoteCompose() tea.Cmd {
 
 func (m *Model) remoteReviewLines() []string {
 	s := m.remote
-	server := "unknown"
-	if provider, ok := m.backend.(connectionProvider); ok {
-		server = safetext.OneLine(provider.ActiveConnection().Name)
-	}
-	text := "Compose runs on server " + server +
+	text := "Compose runs on server " + safetext.OneLine(s.connection.Name) +
 		"\nVerb: " + safetext.OneLine(s.verb) + " · runs on the server" +
 		"\nProject: " + safetext.OneLine(s.project.Name) +
 		"\nRemote directory: " + safetext.OneLine(s.project.Directory) +
 		"\nRemote files: " + safetext.OneLine(strings.Join(s.project.Files, ", ")) +
 		"\nRuns docker compose over SSH on the server. Local files are not used."
+	switch s.verb {
+	case "down":
+		text += "\nStops/removes project containers and networks. Keeps volumes and images."
+	case "logs":
+		text += "\nLogs may contain secrets."
+	}
 	return wrap(text, min(100, m.width-4)-4)
 }
 
 // remoteConfirmFits refuses approval when the complete review cannot fit.
 func (m *Model) remoteConfirmFits() bool {
 	return m.width >= 76 && m.height >= 22 && len(m.remoteReviewLines()) <= m.height-10
+}
+
+func (m *Model) remoteVerbAvailability(verb string) string {
+	s := m.remote
+	provider, ok := m.backend.(connectionProvider)
+	if !ok || m.endpoint != s.project.Endpoint || provider.ActiveConnection() != s.connection {
+		return "SSH endpoint changed; cancel and reopen the action"
+	}
+	return m.actionAvailability("compose."+verb, s.resource)
 }
 
 func (m *Model) remoteComposeAction(id string) tea.Cmd {
@@ -116,6 +173,10 @@ func (m *Model) remoteComposeAction(id string) tea.Cmd {
 	}
 	for _, b := range remoteComposeButtons {
 		if b.id == id && b.verb != "" {
+			if reason := m.remoteVerbAvailability(b.verb); reason != "" {
+				s.err = reason
+				return nil
+			}
 			s.mode = "verb"
 			s.verb = b.verb
 			s.confirmOK = false
@@ -143,8 +204,18 @@ func (m *Model) openRemoteEditor() tea.Cmd {
 	m.remoteGeneration++
 	m.remote = nil
 	m.sourceGeneration++
-	active := m.backend.(connectionProvider).ActiveConnection()
+	active := s.connection
 	m.source = &composeEditor{resource: s.resource, project: p, picker: true, preview: true, remote: true, server: safetext.OneLine(active.Name), serverIdentity: active.Identity}
+	m.modalID++
+	return nil
+}
+
+func (m *Model) cancelRemoteReview() tea.Cmd {
+	if m.remote.operationKind != "" {
+		return m.closeRemoteCompose()
+	}
+	m.remote.mode = ""
+	m.remote.err = ""
 	m.modalID++
 	return nil
 }
@@ -167,17 +238,13 @@ func (m *Model) remoteComposeKey(k string) tea.Cmd {
 		}
 		switch k {
 		case "esc":
-			s.mode = ""
-			s.err = ""
-			m.modalID++
+			return m.cancelRemoteReview()
 		case "tab", "shift+tab", "left", "right", "up", "down":
 			s.confirmOK = !s.confirmOK
 			m.modalID++
 		case "enter":
 			if !s.confirmOK {
-				s.mode = ""
-				m.modalID++
-				return nil
+				return m.cancelRemoteReview()
 			}
 			return m.remoteComposeSubmit()
 		}
@@ -213,9 +280,7 @@ func (m *Model) remoteComposeClick(h hitRegion) tea.Cmd {
 		case "remote-ok":
 			return m.remoteComposeSubmit()
 		case "remote-cancel":
-			s.mode = ""
-			s.err = ""
-			m.modalID++
+			return m.cancelRemoteReview()
 		}
 		return nil
 	}
@@ -234,6 +299,10 @@ func (m *Model) remoteComposeSubmit() tea.Cmd {
 		s.err = "Resize to show complete confirmation"
 		return nil
 	}
+	if reason := m.remoteVerbAvailability(s.verb); reason != "" {
+		s.err = reason
+		return nil
+	}
 	backend, ok := m.backend.(remoteComposeProvider)
 	if !ok {
 		s.err = "Remote Compose backend unavailable"
@@ -247,7 +316,7 @@ func (m *Model) remoteComposeSubmit() tea.Cmd {
 		m.remotePending = make(map[uint64]string)
 	}
 	m.remotePending[generation] = endpoint
-	ctx, cancel := context.WithCancel(m.sessionCtx)
+	ctx, cancel := context.WithCancel(m.ctx)
 	m.remoteCancel = cancel
 	s.loading = true
 	s.err = ""
@@ -304,11 +373,7 @@ func (m *Model) drawRemoteCompose(c *canvas) {
 		c.put(px, y, pw, "", slate)
 	}
 	c.box(px, py, pw, ph, "REMOTE COMPOSE")
-	server := "unknown"
-	if provider, ok := m.backend.(connectionProvider); ok {
-		server = safetext.OneLine(provider.ActiveConnection().Name)
-	}
-	c.put(px+2, py+1, pw-4, "Compose runs on server "+server, bright)
+	c.put(px+2, py+1, pw-4, "Compose runs on server "+safetext.OneLine(s.connection.Name), bright)
 	c.put(px+2, py+2, pw-4, "Project: "+safetext.OneLine(s.project.Name)+" · Remote directory: "+safetext.OneLine(s.project.Directory), slate)
 	c.put(px+2, py+3, pw-4, "Remote files: "+safetext.OneLine(strings.Join(s.project.Files, ", ")), slate)
 	if s.mode == "verb" {
@@ -328,6 +393,8 @@ func (m *Model) drawRemoteCompose(c *canvas) {
 			disabled = "Remote request already in progress"
 		} else if !m.remoteConfirmFits() {
 			disabled = "Resize to show complete confirmation"
+		} else {
+			disabled = m.remoteVerbAvailability(s.verb)
 		}
 		if s.confirmOK {
 			c.focus = "remote-ok"
@@ -355,6 +422,8 @@ func (m *Model) drawRemoteCompose(c *canvas) {
 			disabled := ""
 			if s.loading {
 				disabled = "Remote request already in progress"
+			} else if item.verb != "" {
+				disabled = m.remoteVerbAvailability(item.verb)
 			}
 			c.button(x, py+ph-4+r, item.label, hitRegion{id: item.id, token: m.modalID, disabled: disabled})
 			x += len(item.label) + 5

@@ -5,12 +5,16 @@ import (
 	"path/filepath"
 )
 
-// RemoteUnbound reports a remote-daemon project without explicit local files:
-// the only case where the explicit remote Compose channel may be offered.
-// Explicitly attached (bound) projects keep their local-CLI behavior.
-func RemoteUnbound(p ComposeProject) bool { return p.remote && !p.localBound }
+// RemoteUnbound reports a project whose source is on the remote daemon host,
+// not one associated with local files. It is a routing hint, not authority.
+func RemoteUnbound(p ComposeProject) bool {
+	return p.SourceScope == ComposeSourceServer || (p.remote && !p.localBound)
+}
 
 func SourceAvailability(p ComposeProject, index int) string {
+	if p.SourceScope == ComposeSourceServer {
+		return "Source is registered on the SSH server; open it through Remote Compose."
+	}
 	if p.remote && !p.localBound {
 		return "Remote daemon paths are not local source authority. Attach existing local files; remote files are not copied."
 	}

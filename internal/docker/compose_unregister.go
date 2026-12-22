@@ -2,9 +2,8 @@ package docker
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -19,7 +18,7 @@ func (d Docker) prepareComposeUnregister(ctx context.Context, draft Draft) (Oper
 	if !p.Registered {
 		return o, fmt.Errorf("This project is discovered only; no private registration to remove")
 	}
-	if err := d.validateComposeBinding(ctx, p); err != nil {
+	if err := d.validateComposeSelection(ctx, p, false); err != nil {
 		return o, err
 	}
 	store, err := d.registry()
@@ -32,6 +31,13 @@ func (d Docker) prepareComposeUnregister(ctx context.Context, draft Draft) (Oper
 	}
 	o.Project = &p
 	o.Preview = []string{"Unregister: metadata only", "Directory: " + p.Directory, "Keeps files, directories, Docker resources and volumes.", "Docker-discovered projects may remain visible."}
+	if p.SourceScope == ComposeSourceServer {
+		target, err := d.RemoteTarget()
+		if err != nil {
+			return o, err
+		}
+		o.Preview = append([]string{"SSH server: " + target.Host + " (" + target.Name + ")", "Server files (in order): " + strings.Join(p.Files, ", ")}, o.Preview...)
+	}
 	return o, nil
 }
 
@@ -44,14 +50,16 @@ func (s *Registry) RemoveExact(ctx context.Context, expected ComposeProject, sta
 	if !expected.Registered || validateProjectMetadata(expected) != nil {
 		return fmt.Errorf("invalid private registration")
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock, err := s.lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	projects, err := s.read()
 	if err != nil {
 		return err
 	}
-	b, _ := json.Marshal(projects)
-	if state == "" || state != fmt.Sprintf("%x", sha256.Sum256(b)) {
+	if state == "" || state != projectsState(projects) {
 		return fmt.Errorf("Compose registrations changed since confirmation; review again")
 	}
 	index := -1
@@ -70,14 +78,5 @@ func (s *Registry) RemoveExact(ctx context.Context, expected ComposeProject, sta
 	if err = s.write(ctx, projects); err != nil {
 		return err
 	}
-	actual, err := s.read()
-	if err != nil {
-		return err
-	}
-	want, _ := json.Marshal(projects)
-	got, _ := json.Marshal(actual)
-	if string(want) != string(got) {
-		return fmt.Errorf("registration removal readback mismatch")
-	}
-	return nil
+	return s.verifyPublication(projects)
 }

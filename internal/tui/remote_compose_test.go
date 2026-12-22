@@ -59,7 +59,7 @@ func remoteComposeFixture() (*remoteComposeBackend, docker.Resource) {
 	b := &remoteComposeBackend{text: "services:\n  web:\n    image: demo\n", verbOut: "remote ps output"}
 	b.active = docker.Connection{Name: "lab", Kind: "SSH", Address: "ssh://ops@lab.example.test:2222", Identity: "lab-id"}
 	p := docker.ComposeProject{Name: "app", Directory: "/srv/app", Files: []string{"/srv/app/docker-compose.yml"}, Endpoint: "old"}
-	r := docker.Resource{Kind: docker.Compose, Key: "app", ID: "app", Name: "app", Target: "app", Project: &p, State: "Discovered"}
+	r := docker.Resource{Kind: docker.Compose, Key: "app", ID: "app", Name: "app", Target: "app", Project: &p, State: "running(1), exited(1)"}
 	return b, r
 }
 

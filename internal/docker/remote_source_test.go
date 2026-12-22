@@ -25,7 +25,7 @@ func remoteSourceFixture(t *testing.T) (*RemoteSource, *filesystemRemote, *Docke
 	ep.executionAddress = c.Address
 	remote := &filesystemRemote{}
 	d := &Docker{Exec: r, Endpoint: ep, Store: &Registry{Path: filepath.Join(t.TempDir(), "projects.json")}, remoteExec: remote}
-	s := &RemoteSource{Name: "app", Target: RemoteTarget{Name: "lab", Identity: c.Identity, User: "ops", Host: "lab.example.test", Port: "2222"}, exec: remote, verify: func(ctx context.Context) error { return d.verify(ctx) }}
+	s := &RemoteSource{Name: "app", Target: RemoteTarget{Name: "lab", Identity: c.Identity, User: "ops", Host: "lab.example.test", Port: "2222"}, exec: remote, discover: func(ctx context.Context) (string, error) { return "running(1), exited(1)", d.verify(ctx) }}
 	return s, remote, d
 }
 
@@ -33,15 +33,21 @@ type remoteDiscovery struct {
 	connection *connectionRunner
 	project    ComposeProject
 	absent     bool
+	state      string
+	labelsOnly bool
+	onList     func(context.Context, string)
 }
 
 func (r *remoteDiscovery) Run(ctx context.Context, a ...string) ([]byte, error) {
 	if len(a) > 2 && (a[0] == "--context" || a[0] == "--host") {
+		if len(a) > 3 && a[3] == "ls" && r.onList != nil {
+			r.onList(ctx, a[2])
+		}
 		if a[2] == "compose" {
-			if r.absent {
+			if r.absent || r.labelsOnly {
 				return []byte("[]"), nil
 			}
-			return json.Marshal([]map[string]string{{"Name": r.project.Name, "Status": "running(1)", "ConfigFiles": strings.Join(r.project.Files, ",")}})
+			return json.Marshal([]map[string]string{{"Name": r.project.Name, "Status": r.state, "ConfigFiles": strings.Join(r.project.Files, ",")}})
 		}
 		if a[2] == "container" {
 			if r.absent {
@@ -64,7 +70,7 @@ func remoteDockerFixture(t *testing.T) (Docker, ComposeProject, *remoteDiscovery
 			t.Fatal(e)
 		}
 	}
-	r := &remoteDiscovery{connection: d.Exec.(*connectionRunner), project: p}
+	r := &remoteDiscovery{connection: d.Exec.(*connectionRunner), project: p, state: "running(1), exited(1)"}
 	d.Exec = r
 	_ = s
 	return *d, p, r, remote
@@ -221,6 +227,89 @@ func TestRemoteSaveRejectsOversizedTextBeforeCopy(t *testing.T) {
 	}
 }
 
+func TestRemoteComposeVerbRechecksRegistryAfterDiscovery(t *testing.T) {
+	for _, tc := range []struct {
+		name, query string
+		wantCalls   int
+	}{
+		{"attach-during-compose-list", "compose", 0},
+		{"attach-during-container-list", "container", 0},
+		{"unreadable-registry", "container", 0},
+		{"other-project", "container", 1},
+		{"other-endpoint", "container", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d, p, discovery, remote := remoteDockerFixture(t)
+			ctx := context.Background()
+			rows, err := d.List(ctx, Compose)
+			if err != nil || len(rows) != 1 || !SameProject(rows[0].Project, &p) || rows[0].Project.Registered {
+				t.Fatalf("initial unbound discovery: rows=%v err=%v", rows, err)
+			}
+			changed := false
+			discovery.onList = func(ctx context.Context, query string) {
+				if query != tc.query || changed {
+					return
+				}
+				if tc.name == "unreadable-registry" {
+					if err := os.WriteFile(d.Store.Path, []byte("invalid registry"), 0600); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					binding := p
+					// Local Attach need not use the daemon's paths or file order.
+					binding.Files = []string{p.Files[1]}
+					switch tc.name {
+					case "other-project":
+						binding.Name = "other"
+					case "other-endpoint":
+						binding.Endpoint = "other"
+					}
+					otherSession := &Registry{Path: d.Store.Path}
+					if err := otherSession.Register(ctx, binding); err != nil {
+						t.Fatalf("register local binding during %s ls: %v", query, err)
+					}
+				}
+				changed = true
+			}
+			_, err = d.RemoteComposeVerb(ctx, *rows[0].Project, "stop")
+			if !changed {
+				t.Fatalf("registry did not change during %s ls", tc.query)
+			}
+			if remote.calls != tc.wantCalls || (err != nil) != (tc.wantCalls == 0) {
+				t.Fatalf("on-server stop: SSH calls=%d want=%d err=%v", remote.calls, tc.wantCalls, err)
+			}
+		})
+	}
+}
+
+func TestRemoteComposeVerbRechecksDiscoveredLifecycle(t *testing.T) {
+	for _, tc := range []struct{ name, verb, changed, reason string }{
+		{"start-running", "start", "running(1)", "No known stopped services"},
+		{"start-labels-only", "start", "labels-only", "No known stopped services"},
+		{"stop-exited", "stop", "exited(1)", "No known running services"},
+		{"restart-paused", "restart", "paused(1)", "No known running services"},
+		{"down-unknown", "down", "unknown", "Existing project resources unknown"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d, p, discovery, remote := remoteDockerFixture(t)
+			ctx := context.Background()
+			rows, err := d.List(ctx, Compose)
+			if err != nil || len(rows) != 1 || rows[0].State != "running(1), exited(1)" {
+				t.Fatalf("eligible initial discovery: %v %v", rows, err)
+			}
+			discovery.state = tc.changed
+			discovery.labelsOnly = tc.changed == "labels-only"
+			if _, err := d.RemoteComposeVerb(ctx, *rows[0].Project, tc.verb); err == nil || !strings.Contains(err.Error(), tc.reason) || remote.calls != 0 {
+				t.Fatalf("ineligible fresh state dispatched or not explained: calls=%d err=%v", remote.calls, err)
+			}
+			discovery.state, discovery.labelsOnly = "running(1), exited(1)", false
+			if _, err := d.RemoteComposeVerb(ctx, p, tc.verb); err != nil || remote.calls != 1 {
+				t.Fatalf("eligible fresh state did not dispatch exactly once: calls=%d err=%v", remote.calls, err)
+			}
+		})
+	}
+}
+
 func TestRemoteComposeVerbQuotedExactness(t *testing.T) {
 	for verb, extra := range remoteComposeVerbs {
 		d, p, _, remote := remoteDockerFixture(t)
@@ -228,6 +317,9 @@ func TestRemoteComposeVerbQuotedExactness(t *testing.T) {
 			t.Fatal(e)
 		}
 		want := []string{"docker", "compose", "--project-directory", p.Directory, "-p", p.Name}
+		if verb == "up" || verb == "down" {
+			want = append([]string{"env", "COMPOSE_REMOVE_ORPHANS=false"}, want...)
+		}
 		for _, f := range p.Files {
 			want = append(want, "-f", f)
 		}
@@ -236,7 +328,7 @@ func TestRemoteComposeVerbQuotedExactness(t *testing.T) {
 			t.Fatalf("wrong pinned command: %q", remote.argv)
 		}
 	}
-	if got := remoteComposeVerbs["up"]; !reflect.DeepEqual(got, []string{"up", "--detach", "--no-build", "--pull", "missing"}) {
+	if got := remoteComposeVerbs["up"]; !reflect.DeepEqual(got, []string{"up", "--detach", "--no-build", "--pull", "missing", "--remove-orphans=false"}) {
 		t.Fatalf("Compose Up must pull only missing images, got %q", got)
 	}
 	d, p, _, remote := remoteDockerFixture(t)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -26,6 +27,9 @@ func (r *filesystemRemote) Run(ctx context.Context, args ...string) ([]byte, err
 	r.argv = append(r.argv, append([]string{}, args...))
 	if r.execute {
 		return (Process{Path: "/bin/sh", Env: r.env, Limit: remoteWireLimit}).Run(ctx, "-c", args[len(args)-1])
+	}
+	if strings.HasSuffix(args[len(args)-1], "'ps' '--all' '--format' 'json'") {
+		return []byte("[]"), nil
 	}
 	return []byte("fixture output"), nil
 }
@@ -469,11 +473,107 @@ func TestRemoteEditSaveUpActualProtocol(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	want := []string{"compose", "--project-directory", p.Directory, "-p", p.Name, "-f", p.Files[0], "-f", p.Files[1], "up", "--detach", "--no-build", "--pull", "missing"}
+	want := []string{"compose", "--project-directory", p.Directory, "-p", p.Name, "-f", p.Files[0], "-f", p.Files[1], "up", "--detach", "--no-build", "--pull", "missing", "--remove-orphans=false"}
 	if string(b) != strings.Join(want, "\n")+"\n" {
 		t.Fatalf("actual server argv %q", string(b))
 	}
 }
+func TestRemoteComposePreservesOrphansWithInheritedEnvironment(t *testing.T) {
+	for _, verb := range []string{"up", "down"} {
+		t.Run(verb, func(t *testing.T) {
+			d, p, _, remote := remoteDockerFixture(t)
+			bin := t.TempDir()
+			if err := os.WriteFile(filepath.Join(p.Directory, ".env"), []byte("COMPOSE_REMOVE_ORPHANS=true\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			const shim = `#!/bin/sh
+printf '%s\n' "$COMPOSE_REMOVE_ORPHANS"
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    up|down) shift; printf '%s\n' "$@"; exit 0 ;;
+  esac
+  shift
+done
+exit 1
+`
+			if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(shim), 0700); err != nil {
+				t.Fatal(err)
+			}
+			remote.execute = true
+			remote.env = []string{"PATH=" + bin + ":/usr/bin:/bin", "COMPOSE_REMOVE_ORPHANS=true"}
+			out, err := d.RemoteComposeVerb(context.Background(), p, verb)
+			if err != nil {
+				t.Fatal(err)
+			}
+			lines := strings.Split(strings.TrimSpace(out), "\n")
+			flags := flag.NewFlagSet(verb, flag.ContinueOnError)
+			// Boolean flags must use --flag=false, not --flag false.
+			remove := flags.Bool("remove-orphans", lines[0] != "false", "")
+			volumes := flags.Bool("volumes", false, "")
+			flags.Bool("detach", false, "")
+			noBuild := flags.Bool("no-build", false, "")
+			pull := flags.String("pull", "", "")
+			flags.Int("timeout", 0, "")
+			if err := flags.Parse(lines[1:]); err != nil || flags.NArg() != 0 || *remove || *volumes || lines[0] != "false" || !strings.Contains(out, "\n--remove-orphans=false\n") {
+				t.Fatalf("unsafe effective environment/flags: %q (%v)", out, err)
+			}
+			if verb == "up" && (!*noBuild || *pull != "missing") {
+				t.Fatalf("Up must not build and must pull only missing images: %q", out)
+			}
+		})
+	}
+}
+
+func TestRemoteComposePsWhitelistsOutputAndBoundsFailures(t *testing.T) {
+	const row = `{"Name":"app-web-1","Service":"web","State":"running","ExitCode":0,"Command":"fixture-secret","Labels":{"private":"fixture-secret"}}`
+	for _, tc := range []struct {
+		name, body               string
+		fail, rejected, wantName bool
+	}{
+		{name: "array", body: "[" + row + "]", wantName: true},
+		{name: "records", body: row + "\n" + row, wantName: true},
+		{name: "malformed", body: `{fixture-secret}`, rejected: true},
+		{name: "non-scalar-whitelisted-field", body: `[{"Name":{"fixture-secret":1}}]`},
+		{name: "failed-command", body: row, fail: true, rejected: true},
+		{name: "oversized", body: strings.Repeat(" ", remoteSourceLimit) + row, rejected: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d, p, _, remote := remoteDockerFixture(t)
+			bin := t.TempDir()
+			body := filepath.Join(bin, "body")
+			if err := os.WriteFile(body, []byte(tc.body), 0600); err != nil {
+				t.Fatal(err)
+			}
+			const shim = `#!/bin/sh
+cat "$FIXTURE_BODY"
+if [ -n "$FIXTURE_FAIL" ]; then
+  printf 'fixture-secret\n' >&2
+  exit 7
+fi
+`
+			if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(shim), 0700); err != nil {
+				t.Fatal(err)
+			}
+			remote.execute = true
+			remote.env = []string{"PATH=" + bin + ":/usr/bin:/bin", "FIXTURE_BODY=" + body}
+			if tc.fail {
+				remote.env = append(remote.env, "FIXTURE_FAIL=1")
+			}
+			out, err := d.RemoteComposeVerb(context.Background(), p, "ps")
+			if tc.rejected {
+				if err == nil || out != "" || strings.Contains(err.Error(), "fixture-secret") {
+					t.Fatalf("bad output not safely rejected: len %d, error %v", len(out), err)
+				}
+				return
+			}
+			want, localErr := composePSOutput([]byte(tc.body))
+			if err != nil || localErr != nil || out != want || strings.Contains(out, "fixture-secret") || (tc.wantName && !strings.Contains(out, "app-web-1")) {
+				t.Fatalf("output did not match local whitelist: %q (%v), want %q (%v)", out, err, want, localErr)
+			}
+		})
+	}
+}
+
 func TestRemoteHelperReadRechecksMaterializedParents(t *testing.T) {
 	s, _, p := filesystemSource(t)
 	moved := s.Directory + "-moved"

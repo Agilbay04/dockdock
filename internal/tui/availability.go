@@ -2,7 +2,6 @@ package tui
 
 import (
 	"dockdock/internal/docker"
-	"strconv"
 	"strings"
 )
 
@@ -31,6 +30,11 @@ func (m *Model) actionAvailability(kind string, r docker.Resource) string {
 	}
 	if m.busy {
 		return "An operation is already running"
+	}
+	if kind == "compose.local.attach" {
+		if provider, ok := m.backend.(interface{ ComposeAttachAvailability() string }); ok {
+			return provider.ComposeAttachAvailability()
+		}
 	}
 	if spec.target {
 		if r.Key == "" || r.ID == "" || r.Name == "" || r.Target == "" {
@@ -71,55 +75,43 @@ func (m *Model) actionAvailability(kind string, r docker.Resource) string {
 		if r.Project.Endpoint != "" && r.Project.Endpoint != m.endpoint {
 			return "Compose endpoint changed; select again"
 		}
+		onServer := m.remoteComposeCandidate(*r.Project)
+		if onServer {
+			_, remote := remoteComposeOperation(kind)
+			if remote || kind == "local:compose.source" || kind == "compose.pull" || kind == "compose.build" || kind == "compose.exec" {
+				if reason := m.remoteComposeAvailability(); reason != "" {
+					return reason
+				}
+			}
+			switch kind {
+			case "compose.pull":
+				return "No on-server Pull; use the server CLI"
+			case "compose.build":
+				return "No on-server Build; use the server CLI"
+			case "compose.exec":
+				return "No on-server service Exec; use Containers > Exec"
+			}
+			if remote {
+				return docker.ComposeLifecycleUnavailable(strings.TrimPrefix(kind, "compose."), r.State)
+			}
+		}
 		switch kind {
+		case "compose.attach":
+			if r.Project.SourceScope == docker.ComposeSourceServer {
+				return "Unregister the on-server source before associating local files"
+			}
 		case "compose.unregister":
 			if !r.Project.Registered {
 				return "Discovered only; no private registration to remove"
 			}
 		case "compose.start", "compose.down", "compose.stop", "compose.restart", "compose.exec":
-			existing, running, startable := composeRetainedState(r.State)
-			if !existing {
-				return "Existing project resources unknown; use Up or Ps first"
+			if !onServer && kind == "compose.start" && r.State == "discovered" {
+				return "" // Preserve existing local-source Start behavior.
 			}
-			if kind == "compose.start" && !startable {
-				return "No known stopped services to start; use Ps for exact service state"
-			}
-			if (kind == "compose.stop" || kind == "compose.restart" || kind == "compose.exec") && !running {
-				return "No known running services; use Ps for exact service state"
-			}
+			return docker.ComposeLifecycleUnavailable(strings.TrimPrefix(kind, "compose."), r.State)
 		}
 	}
 	return ""
-}
-
-// Aggregate state permits entry only. In particular, running(n) does not prove
-// the service entered in the Exec form is running; Docker enforces that at exec.
-func composeRetainedState(state string) (existing, running, startable bool) {
-	if state == "discovered" || state == "stopped" {
-		return true, false, true
-	}
-	for _, part := range strings.Split(state, ",") {
-		part = strings.TrimSpace(part)
-		verb, count, ok := strings.Cut(part, "(")
-		if !ok || !strings.HasSuffix(count, ")") {
-			return false, false, false
-		}
-		n, err := strconv.Atoi(strings.TrimSuffix(count, ")"))
-		if err != nil || n <= 0 {
-			return false, false, false
-		}
-		switch verb {
-		case "running":
-			running = true
-		case "exited", "created", "dead":
-			startable = true
-		case "paused", "restarting", "removing":
-		default:
-			return false, false, false
-		}
-		existing = true
-	}
-	return existing, running, startable
 }
 
 func (m *Model) allowAction(kind string, r docker.Resource) bool {

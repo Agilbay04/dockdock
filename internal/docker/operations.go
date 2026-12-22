@@ -450,6 +450,12 @@ func (d Docker) validateOperation(ctx context.Context, o Operation) error {
 	if err := d.verify(ctx); err != nil {
 		return err
 	}
+	if o.Draft.Kind == "compose.local.attach" && d.Endpoint.Remote() {
+		if o.Project == nil || o.Project.SourceScope != ComposeSourceServer || o.Project.Endpoint != d.Endpoint.Identity() || len(o.ServerProof) == 0 || o.RegistryState == "" {
+			return fmt.Errorf("missing captured on-server Attach authority")
+		}
+		return nil // executeServerAttach checks the server proof and registry without opening local paths.
+	}
 	if o.Draft.Kind == "builder.cache.prune" {
 		captured, err := capturedBuildxPruneBuilder(o)
 		if err != nil {
@@ -531,6 +537,9 @@ func (d Docker) validateOperation(ctx context.Context, o Operation) error {
 }
 
 func (d Docker) Execute(ctx context.Context, o Operation) (string, error) {
+	if o.Draft.Kind == "compose.local.attach" && d.Endpoint.Remote() {
+		return d.executeServerAttach(ctx, o)
+	}
 	if o.Draft.Kind == "compose.create" {
 		return "", fmt.Errorf("Create requires the approved unsaved editor draft; use explicit Save")
 	}
@@ -569,6 +578,7 @@ func (d Docker) Execute(ctx context.Context, o Operation) (string, error) {
 		if err = store.RemoveExact(ctx, *o.Project, o.RegistryState); err != nil {
 			return "", err
 		}
+		d.InvalidateReadCache()
 		return "Unregistered " + o.Project.Name + "; metadata only. Files/resources/volumes unchanged; Docker-discovered projects can remain visible.", nil
 	}
 	if o.Draft.Kind == "compose.local.attach" || o.Draft.Kind == "compose.register" || o.Draft.Kind == "compose.attach" {
@@ -579,22 +589,10 @@ func (d Docker) Execute(ctx context.Context, o Operation) (string, error) {
 		if o.Project == nil {
 			return "", fmt.Errorf("missing captured project")
 		}
-		if err = store.Register(ctx, *o.Project); err != nil {
+		if err = store.registerApproved(ctx, *o.Project, o.RegistryState, o.Draft.Kind == "compose.local.attach"); err != nil {
 			return "", err
 		}
-		projects, err := store.Read()
-		if err != nil {
-			return "", err
-		}
-		found := false
-		for _, p := range projects {
-			if SameProject(&p, o.Project) {
-				found = true
-			}
-		}
-		if !found {
-			return "", fmt.Errorf("source association readback mismatch")
-		}
+		d.InvalidateReadCache()
 		return "Associated existing files with " + o.Project.Name + "; no Docker project created", nil
 	}
 	var b []byte

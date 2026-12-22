@@ -39,6 +39,16 @@ func (d Docker) RemoteTarget() (RemoteTarget, error) {
 	return RemoteTarget{Name: d.Endpoint.Context, Identity: d.Endpoint.Identity(), User: in.User, Host: in.Host, Port: in.Port}, nil
 }
 
+// After RemoteTarget validation, use this copy for authority reads. Keep
+// inspecting the context fingerprint, but do not let a replace-and-restore
+// of the named definition retarget a daemon list between checks.
+func (d Docker) pinRemoteComposeDiscovery() Docker {
+	if d.Endpoint.executionAddress == "" {
+		d.Endpoint.executionAddress = d.Endpoint.address
+	}
+	return d
+}
+
 // remotePathToken accepts one strict literal absolute path token: letters,
 // digits, '.', '_', '+', '-' and '/'. Quotes, spaces, shell metacharacters,
 // control characters and Unicode can never appear.
@@ -67,7 +77,7 @@ type RemoteSource struct {
 	Directory string
 	Files     []string
 	exec      Executor
-	verify    func(context.Context) error
+	discover  func(context.Context) (state string, err error)
 	mu        sync.Mutex
 	versions  map[string]json.RawMessage
 	capture   *remoteCapture
@@ -111,16 +121,19 @@ type remoteDocumentCapture struct {
 }
 
 // revalidateProject re-checks the captured endpoint identity/name and every
-// captured remote path immediately before any transfer or exec.
-func (s *RemoteSource) revalidateProject(ctx context.Context) error {
+// captured remote path immediately before any transfer or exec. Use that same
+// fresh discovery for lifecycle eligibility, not the displayed row or cache.
+func (s *RemoteSource) revalidateProject(ctx context.Context, verb string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if !s.captured() || s.Target.Name == "" || s.Target.Identity == "" || s.exec == nil {
 		return fmt.Errorf("remote source capture unavailable")
 	}
-	if s.verify != nil {
-		if err := s.verify(ctx); err != nil {
+	var state string
+	if s.discover != nil {
+		var err error
+		if state, err = s.discover(ctx); err != nil {
 			// Generic: never echo executor or endpoint details.
 			return fmt.Errorf("remote source authority changed/unavailable; refresh Connections and Source")
 		}
@@ -143,12 +156,15 @@ func (s *RemoteSource) revalidateProject(ctx context.Context) error {
 			return fmt.Errorf("path is outside the captured project directory")
 		}
 	}
-	return nil
+	if reason := ComposeLifecycleUnavailable(verb, state); reason != "" {
+		return fmt.Errorf("remote Compose %s unavailable: %s", verb, reason)
+	}
+	return ctx.Err()
 }
 
 // revalidate additionally pins one literal path to the captured file list.
 func (s *RemoteSource) revalidate(ctx context.Context, p string) error {
-	if err := s.revalidateProject(ctx); err != nil {
+	if err := s.revalidateProject(ctx, ""); err != nil {
 		return err
 	}
 	if _, err := validateRemotePath(p); err != nil {
@@ -172,7 +188,7 @@ func (s *RemoteSource) revalidate(ctx context.Context, p string) error {
 func (s *RemoteSource) Fetch(parent context.Context) ([]RemoteFile, error) {
 	ctx, cancel := context.WithTimeout(parent, 60*time.Second)
 	defer cancel()
-	if err := s.revalidateProject(ctx); err != nil {
+	if err := s.revalidateProject(ctx, ""); err != nil {
 		return nil, err
 	}
 	out := []RemoteFile{}
@@ -245,8 +261,8 @@ func (s *RemoteSource) saveVersion(parent context.Context, p string, content []b
 // remoteComposeVerbs is the complete fixed verb set of this version. Nothing
 // else can reach the ssh exec channel.
 var remoteComposeVerbs = map[string][]string{
-	"up":      {"up", "--detach", "--no-build", "--pull", "missing"},
-	"down":    {"down", "--timeout", "10"},
+	"up":      {"up", "--detach", "--no-build", "--pull", "missing", "--remove-orphans=false"},
+	"down":    {"down", "--timeout", "10", "--remove-orphans=false"},
 	"start":   {"start"},
 	"stop":    {"stop", "--timeout", "10"},
 	"restart": {"restart", "--timeout", "10"},
@@ -268,7 +284,7 @@ func (s *RemoteSource) ExecCompose(parent context.Context, verb string) (string,
 	}
 	ctx, cancel := context.WithTimeout(parent, budget)
 	defer cancel()
-	if err := s.revalidateProject(ctx); err != nil {
+	if err := s.revalidateProject(ctx, verb); err != nil {
 		return "", err
 	}
 	tokens := []string{"docker", "compose", "--project-directory", s.Directory, "-p", s.Name}
@@ -276,6 +292,11 @@ func (s *RemoteSource) ExecCompose(parent context.Context, verb string) (string,
 		tokens = append(tokens, "-f", f)
 	}
 	tokens = append(tokens, extra...)
+	if verb == "up" || verb == "down" {
+		// Compose versions differ in when they consult the environment and
+		// whether an explicit flag overrides it. Pin both to false.
+		tokens = append([]string{"env", "COMPOSE_REMOVE_ORPHANS=false"}, tokens...)
+	}
 	out, err := s.exec.Run(ctx, s.sshArgs(quoteRemote(tokens...))...)
 	if err != nil {
 		return "", fmt.Errorf("remote Compose %s failed or timed out; refresh server state before retrying", verb)
@@ -283,36 +304,56 @@ func (s *RemoteSource) ExecCompose(parent context.Context, verb string) (string,
 	if len(out) > remoteSourceLimit {
 		return "", fmt.Errorf("remote Compose output exceeded the safety byte limit")
 	}
+	if verb == "ps" {
+		text, err := composePSOutput(out)
+		if err != nil {
+			return "", fmt.Errorf("remote Compose ps returned invalid service metadata")
+		}
+		if len(text) > OutputLimit {
+			return "", fmt.Errorf("remote Compose output exceeded the safety byte limit")
+		}
+		return text, nil
+	}
 	return string(out), nil
 }
 
-// Fresh merged discovery includes the latest private registration. A late
-// Attach must disable remote routing even if the old row says Registered=false.
-func (d Docker) validateRemoteProject(ctx context.Context, p ComposeProject) error {
-	if d.Exec == nil || p.Endpoint != d.Endpoint.Identity() || p.Registered || p.localBound {
-		return fmt.Errorf("remote project authority unavailable")
+// Revalidate the captured project against merged discovery and then check the
+// private registry again: discovery's registry snapshot predates its daemon I/O.
+func (d Docker) validateRemoteProject(ctx context.Context, p ComposeProject) (string, error) {
+	if d.Exec == nil || p.Endpoint != d.Endpoint.Identity() || p.localBound || (p.Registered != (p.SourceScope == ComposeSourceServer)) {
+		return "", fmt.Errorf("remote project authority unavailable")
 	}
 	rows, e := d.composeProjects(ctx)
 	if e != nil {
-		return fmt.Errorf("remote project discovery unavailable")
+		return "", fmt.Errorf("remote project discovery unavailable")
 	}
 	for _, r := range rows {
-		if r.Project != nil && !r.Project.Registered && !r.Project.localBound && SameProject(r.Project, &p) {
-			return nil
+		if r.Project != nil && !r.Project.localBound && SameProject(r.Project, &p) {
+			store, err := d.registry()
+			if err != nil {
+				return "", fmt.Errorf("remote project registry unavailable")
+			}
+			bindings, err := store.Read()
+			if err != nil {
+				return "", fmt.Errorf("remote project registry unavailable")
+			}
+			for _, binding := range bindings {
+				if binding.Endpoint == p.Endpoint && binding.Name == p.Name {
+					if p.Registered && SameProject(&binding, &p) {
+						return r.State, nil
+					}
+					return "", fmt.Errorf("remote project association changed; refresh Source")
+				}
+			}
+			if !p.Registered {
+				return r.State, nil
+			}
 		}
 	}
-	return fmt.Errorf("remote project association changed; refresh Source")
+	return "", fmt.Errorf("remote project association changed; refresh Source")
 }
 
-// remoteSource captures only remote projects without explicit local bindings.
-func (d Docker) remoteSource(p ComposeProject) (*RemoteSource, error) {
-	target, e := d.RemoteTarget()
-	if e != nil {
-		return nil, e
-	}
-	if p.Endpoint != d.Endpoint.Identity() || p.Registered || !RemoteUnbound(p) {
-		return nil, fmt.Errorf("remote Compose source association unavailable")
-	}
+func (d Docker) remoteRunner() (Executor, error) {
 	runner := d.remoteExec
 	if runner == nil {
 		ssh, e := exec.LookPath("ssh")
@@ -321,8 +362,27 @@ func (d Docker) remoteSource(p ComposeProject) (*RemoteSource, error) {
 		}
 		runner = Process{Path: ssh, Env: DockerEnvironment(os.Environ()), Limit: remoteWireLimit, Timeout: 11 * time.Minute}
 	}
+	return runner, nil
+}
+
+// remoteSource captures only remote projects without explicit local bindings.
+func (d Docker) remoteSource(p ComposeProject) (*RemoteSource, error) {
+	target, e := d.RemoteTarget()
+	if e != nil {
+		return nil, e
+	}
+	if p.Endpoint != d.Endpoint.Identity() || !RemoteUnbound(p) || (p.Registered != (p.SourceScope == ComposeSourceServer)) {
+		return nil, fmt.Errorf("remote Compose source association unavailable")
+	}
+	if p.SourceScope == ComposeSourceServer {
+		d = d.pinRemoteComposeDiscovery()
+	}
+	runner, e := d.remoteRunner()
+	if e != nil {
+		return nil, e
+	}
 	p.Files = append([]string{}, p.Files...)
-	s := &RemoteSource{Name: p.Name, Target: target, Directory: p.Directory, Files: append([]string{}, p.Files...), exec: runner, verify: func(ctx context.Context) error { return d.validateRemoteProject(ctx, p) }}
+	s := &RemoteSource{Name: p.Name, Target: target, Directory: p.Directory, Files: append([]string{}, p.Files...), exec: runner, discover: func(ctx context.Context) (string, error) { return d.validateRemoteProject(ctx, p) }}
 	s.sealCapture()
 	return s, nil
 }

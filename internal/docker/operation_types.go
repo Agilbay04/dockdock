@@ -2,6 +2,7 @@ package docker
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"os"
 	"os/exec"
@@ -27,6 +28,7 @@ type Operation struct {
 	seal                               [32]byte
 	Project                            *ComposeProject
 	RegistryState                      string
+	ServerProof                        json.RawMessage // transient ordered metadata, sealed for server Attach
 	createParent                       os.FileInfo
 }
 

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -26,7 +27,7 @@ func (d Docker) registry() (*Registry, error) {
 }
 
 func projectAvailable(p ComposeProject) bool {
-	if p.remote && !p.localBound {
+	if p.SourceScope == ComposeSourceServer || (p.remote && !p.localBound) {
 		return false
 	}
 	if validateProjectMetadata(p) != nil {
@@ -56,6 +57,7 @@ func (d Docker) composeProjects(ctx context.Context) ([]Resource, error) {
 	}
 	projects := map[string]ComposeProject{}
 	states := map[string]string{}
+	serverConflicts := map[string]bool{}
 	for _, p := range registered {
 		if p.Endpoint == d.Endpoint.Identity() {
 			projects[p.Name] = p
@@ -83,6 +85,9 @@ func (d Docker) composeProjects(ctx context.Context) ([]Resource, error) {
 		}
 		states[item.Name] = item.Status
 		if existing, ok := projects[item.Name]; ok && existing.Registered {
+			if existing.SourceScope == ComposeSourceServer && !slices.Equal(strings.Split(item.ConfigFiles, ","), existing.Files) {
+				serverConflicts[item.Name] = true
+			}
 			continue
 		}
 		files := []string{}
@@ -123,6 +128,13 @@ func (d Docker) composeProjects(ctx context.Context) ([]Resource, error) {
 		}
 		p, exists := projects[item.Project]
 		if p.Registered {
+			if p.SourceScope == ComposeSourceServer {
+				if item.Directory != p.Directory || !slices.Equal(strings.Split(item.Files, ","), p.Files) {
+					serverConflicts[item.Project] = true
+				} else if states[item.Project] == "registered" {
+					states[item.Project] = "discovered" // label evidence alone cannot imply lifecycle
+				}
+			}
 			continue
 		}
 		if !exists {
@@ -144,13 +156,18 @@ func (d Docker) composeProjects(ctx context.Context) ([]Resource, error) {
 	for n, p := range projects {
 		p := p
 		p.remote = d.Endpoint.Remote()
-		p.localBound = p.Registered
+		p.localBound = p.Registered && p.SourceScope != ComposeSourceServer
 		p.Files = append([]string{}, p.Files...)
 		summary := "discovered · " + p.Directory
 		if p.Registered {
 			summary = "registered · " + p.Directory
 		}
-		if !projectAvailable(p) {
+		if p.SourceScope == ComposeSourceServer {
+			summary = "registered on server · " + p.Directory
+			if serverConflicts[n] {
+				states[n] = composeServerConflict
+			}
+		} else if !projectAvailable(p) {
 			summary = strings.SplitN(summary, " · ", 2)[0] + " · files unavailable locally — Source → Attach existing files"
 		}
 		rows = append(rows, Resource{Kind: Compose, Key: n, ID: n, Name: n, Target: n, State: states[n], Summary: summary, Project: &p})
