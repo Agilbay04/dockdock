@@ -22,6 +22,12 @@ func TestComposeAttachDirectorySSHReviewCancelApproveAndRoute(t *testing.T) {
 		t.Skip("server Python fixture unavailable")
 	}
 	dir, bin := t.TempDir(), t.TempDir()
+	// Put the first basename across the 96-column review boundary regardless
+	// of the host's temporary directory prefix.
+	dir = filepath.Join(dir, strings.Repeat("x", 1+(88-len(dir)%96+96)%96))
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
 	for _, f := range []string{"override.yml", "compose.yaml"} {
 		if err := os.WriteFile(filepath.Join(dir, f), []byte("services: {}\n"), 0600); err != nil {
 			t.Fatal(err)
@@ -76,10 +82,25 @@ esac
 			t.Fatal("server review missing or did not default Cancel", m.status)
 		}
 		view := ansi.Strip(m.View().Content)
-		for _, text := range []string{"SSH server: ops@lab.example.test:2222 (lab)", "Project: app", "Server directory:", "override.yml", "compose.yaml", "Private metadata only", "Focused: Cancel"} {
+		for _, text := range []string{"SSH server: ops@lab.example.test:2222 (lab)", "Project: app", "Server directory:", "Private metadata only", "Focused: Cancel"} {
 			if !strings.Contains(view, text) {
 				t.Fatalf("missing %q from review", text)
 			}
+		}
+		// Join the rendered review body without picking up padding or text
+		// underneath the dialog. Verify both full paths in the submitted order.
+		lines := m.operationConfirmLines()
+		pw, ph := min(100, m.width-6), min(m.height-4, len(lines)+5)
+		px, py := (m.width-pw)/2, (m.height-ph)/2
+		screen := strings.Split(view, "\n")
+		compact := func(s string) string { return strings.Join(strings.Fields(s), "") }
+		var body strings.Builder
+		for i := range min(len(lines), ph-4) {
+			body.WriteString(compact(ansi.Cut(screen[py+1+i], px+2, px+pw-2)))
+		}
+		want := "Server files (in order): " + filepath.Join(dir, "override.yml") + ", " + filepath.Join(dir, "compose.yaml")
+		if !strings.Contains(body.String(), compact(want)) {
+			t.Fatalf("missing ordered paths %q from rendered review:\n%s", want, view)
 		}
 	}
 	open(true)
