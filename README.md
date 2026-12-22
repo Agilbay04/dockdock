@@ -94,6 +94,16 @@ The CI matrix covers native Linux/macOS unit, race, vet and offline installer ch
 
 ## Screenshots
 
+### SSH Compose in v1.5.0
+
+**Attach directory** reviews the named SSH server and ordered Compose files. Cancel is selected by default; approval registers private metadata without uploading files or changing Docker resources.
+
+![SSH Attach review with Cancel selected](docs/screenshots/compose-ssh/01-attach-review.png)
+
+[See all four SSH Compose screenshots](docs/screenshots/compose-ssh/README.md), captured from the Linux candidate in an isolated PTY with synthetic Docker and SSH responses.
+
+### Historical v1.4.0 gallery
+
 Seven screenshots of **dockdock v1.4.0** captured directly from GNOME Terminal. The five Docker resource views show the owner's existing local resources; the Compose preview and editor use a neutral sample source. Counts and host CPU/RAM are observations from the resource-view session. [Capture index](docs/screenshots/README.md).
 
 **Containers** — the live inventory with the running, healthy ceki-ceki container selected.
