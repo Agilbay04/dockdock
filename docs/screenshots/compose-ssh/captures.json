@@ -1,46 +1,14 @@
 {
   "version": "1.5.0",
-  "source_commit": "f1330e7f208c1663aa088652c9e88d4da4190db3",
+  "release_commit": "829a4fd074eee4f22bccda1de9ffc95ecada5a4e",
   "binary_sha256": "ae33cc70de1f7c1c20ff3da6f24f7aa8e4924a790306952a39626f751cd6186c",
-  "archive_payload_sha256": "ae33cc70de1f7c1c20ff3da6f24f7aa8e4924a790306952a39626f751cd6186c",
-  "capture_method": "Actual Linux candidate in an isolated PTY; live ANSI/VT cells rendered with DejaVu Sans Mono.",
-  "provenance": "Neutral Docker and SSH fixtures. Network and Unix sockets were blocked; no live server or daemon was contacted. Only disposable local registration metadata was written.",
+  "capture_date": "2026-12-22",
+  "capture_method": "Actual GNOME Terminal window pixels on an isolated X11 display; no rescaling or terminal-cell reconstruction.",
+  "provenance": "Existing named SSH context and Compose project. Read-only discovery and Ps; no registration, edits or Down dispatch. All four container lifecycle records unchanged before and after. Redactions are opaque rectangles in original pixel coordinates, with exclusive right and bottom edges.",
   "captures": [
-    {
-      "file": "01-attach-review.png",
-      "sha256": "b520fc49e1f72433b1e17405d7168cc42f49e56e388f42a68bef0aab305ea191",
-      "width": 1800,
-      "height": 902,
-      "captured_at": "2026-12-22T07:08:23.719849+00:00",
-      "stage": "Metadata-only SSH Attach review with Cancel focused",
-      "redactions": []
-    },
-    {
-      "file": "02-registered-project.png",
-      "sha256": "da13f82d9191f40f760ae16d4b7a6039990d7705403b0b9ddf9b0f9667343f98",
-      "width": 1800,
-      "height": 902,
-      "captured_at": "2026-12-22T07:08:25.810857+00:00",
-      "stage": "Registered project visible after restart, before fixture reports containers",
-      "redactions": []
-    },
-    {
-      "file": "03-ps-approved.png",
-      "sha256": "e5d9980b1cbfffdb374f5a36cb7c20cb7d53e7adedbc517f79d80196e9ce857c",
-      "width": 1800,
-      "height": 902,
-      "captured_at": "2026-12-22T07:08:27.579865+00:00",
-      "stage": "Read-only remote Compose Ps output after approval on the fixture",
-      "redactions": []
-    },
-    {
-      "file": "04-down-review.png",
-      "sha256": "e9680ab59fdbf3f6cbf3d0d59302a313469533eca431280c6575b82f32e8aed7",
-      "width": 1800,
-      "height": 902,
-      "captured_at": "2026-12-22T07:08:28.595869+00:00",
-      "stage": "Remote Compose Down review with Cancel focused; no Down dispatched",
-      "redactions": []
-    }
+    {"file": "01-attach-form.png", "sha256": "8e00954879fb261c05124bfb8e431effd6c34fb58a39ba16a1ec2d841df65801", "width": 1298, "height": 686, "stage": "Unsubmitted SSH Attach form; project and directory fields empty.", "redactions": [{"region": [1099, 253, 1270, 271], "reason": "Selected project path behind the dialog"}]},
+    {"file": "02-discovered-project.png", "sha256": "785ff583ecf3aaaff2b085eb8b422aca66a9ec8763f7d01f0b8f8a11efbd8eac", "width": 1298, "height": 686, "stage": "Existing project discovered with four exited containers; not registered.", "redactions": [{"region": [1027, 253, 1270, 271], "reason": "Selected project working directory"}]},
+    {"file": "03-ps-approved.png", "sha256": "3061c7589be311480bbbaf87ae7acf4bcf79c99f8c253222714dc5447b59fc37", "width": 1298, "height": 686, "stage": "Read-only on-server Ps output showing four exited services.", "redactions": [{"region": [1081, 253, 1270, 271], "reason": "Selected project path behind the dialog"}]},
+    {"file": "04-down-review.png", "sha256": "1491ffc2d508df0baa83801a87cd7a6fc7b869d28e891c4059bf483eb62b91f9", "width": 1298, "height": 686, "stage": "On-server Down review with Cancel focused; no Down dispatched.", "redactions": [{"region": [379, 127, 622, 145], "reason": "Remote working directory"}, {"region": [343, 145, 757, 163], "reason": "Remote Compose file path"}, {"region": [1099, 253, 1270, 271], "reason": "Selected project path behind the dialog"}]}
   ]
 }

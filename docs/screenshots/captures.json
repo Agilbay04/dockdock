@@ -1,71 +1,29 @@
 {
-  "version": "1.4.0",
-  "source": "Native GNOME Terminal captures: existing local Docker resource views and a neutral Compose sample",
-  "resource_views_captured_at": "2026-12-19T09:39:04.749155+00:00",
-  "compose_views_capture_date": "2026-12-21",
-  "binary_sha256": "89d920aa7044e89d8318fa8d710966f223e6a1dcbe5fc8bcc2aae8e25a5f8887",
-  "release_commit": "d9caa8b04b8ff572838329472c05b89d00fdec65",
-  "capture_method": "Native X11 GNOME Terminal window pixels, running dockdock inside isolated tmux sessions; not a PTY re-render or HTML mockup.",
-  "session": "Resource views use existing Local/default Docker resources and isolated application config. Compose views use a neutral sample attached through isolated config; the editor change was discarded without Save. Container identities, states, start/finish times and restart counters were unchanged before and after each session. No lifecycle, build, pull/push or prune operation was submitted.",
-  "provenance": "Five resource views show existing Docker data; two Compose views show a neutral sample with the private scratch source path covered by an opaque redaction. Counts and CPU/RAM reflect the resource-view session. Images are not rescaled.",
-  "captures": [
-    {
-      "file": "containers.png",
-      "sha256": "c59c35de24957fdd9afa1dd241ea21a1833e4cce00223f47944e5fa16423d778",
-      "width": 1325,
-      "height": 867,
-      "stage": "Live Local/default Containers dashboard: 20 existing containers loaded, with the running healthy ceki-ceki container selected.",
-      "redactions": []
+  "sessions": {
+    "local-resources": {
+      "version": "1.5.0",
+      "release_commit": "829a4fd074eee4f22bccda1de9ffc95ecada5a4e",
+      "binary_sha256": "ae33cc70de1f7c1c20ff3da6f24f7aa8e4924a790306952a39626f751cd6186c",
+      "capture_date": "2026-12-22",
+      "method": "Actual GNOME Terminal window pixels on an isolated X11 display; no rescaling or terminal-cell reconstruction.",
+      "provenance": "Existing Local/default Docker resources. IDs, lifecycle state, timestamps and restart counts matched for all 20 containers before and after. No Docker mutation."
     },
-    {
-      "file": "inspect.png",
-      "sha256": "fc274dcb0377b102c990d71537818726ffbf36836cc047b07f9d9616c0d65611",
-      "width": 1325,
-      "height": 867,
-      "stage": "Read-only Inspect of the existing ceki-ceki container: immutable identity, public image reference, running/healthy state and loopback port.",
-      "redactions": []
-    },
-    {
-      "file": "actions.png",
-      "sha256": "6fa4d95df126579acf9c145ebb2537f6df75d0534f4cf0d03f2954ef7c020f10",
-      "width": 1325,
-      "height": 867,
-      "stage": "Contextual Actions menu for the running ceki-ceki container, showing enabled and disabled states. No action was submitted.",
-      "redactions": []
-    },
-    {
-      "file": "images.png",
-      "sha256": "5dfd59b9f58243320f05d1b3953e7425e855da62750e920e6da71d1ef4fcca12",
-      "width": 1325,
-      "height": 867,
-      "stage": "Live image inventory: 29 tagged rows loaded, with Mailpit selected and usage by its existing exited container.",
-      "redactions": []
-    },
-    {
-      "file": "disk-usage.png",
-      "sha256": "602cd7371e663a374b7fcb063fc999142c04122defc7f81dfc1f40d6a778908a",
-      "width": 1325,
-      "height": 867,
-      "stage": "Read-only Disk Usage snapshot reported by the current local Docker daemon. Prune Builder Cache is visible but was not invoked; resource totals are host-wide observations.",
-      "redactions": []
-    },
-    {
-      "file": "compose-preview.png",
-      "sha256": "38bbf576829a759ca691e47f3ba54b9023dde8dab02474ea75c13c59ae4e9d79",
-      "width": 1296,
-      "height": 887,
-      "stage": "Preview of a neutral Compose sample; private scratch source path redacted.",
-      "capture_session": "compose-neutral-sample",
-      "redactions": [{"region": [46, 66, 735, 82], "reason": "Private scratch source path covered with opaque fill."}]
-    },
-    {
-      "file": "compose-edit.png",
-      "sha256": "93c9bcbca729ca7bb5ccc999bfe3f6f6bd0bf46357beb38a42ce53ba0513e2a5",
-      "width": 1296,
-      "height": 887,
-      "stage": "Editor showing an unsaved change to the neutral Compose sample; edit discarded without Save.",
-      "capture_session": "compose-neutral-sample",
-      "redactions": [{"region": [46, 66, 735, 82], "reason": "Private scratch source path covered with opaque fill."}]
+    "local-compose": {
+      "version": "1.5.0",
+      "release_commit": "829a4fd074eee4f22bccda1de9ffc95ecada5a4e",
+      "binary_sha256": "ae33cc70de1f7c1c20ff3da6f24f7aa8e4924a790306952a39626f751cd6186c",
+      "capture_date": "2026-12-22",
+      "method": "Actual GNOME Terminal pixels; opaque source redactions only. Rectangle coordinates use exclusive right and bottom edges.",
+      "provenance": "Existing local Compose project. No text changed or saved; source and all 20 container lifecycle records unchanged."
     }
+  },
+  "captures": [
+    {"file": "containers.png", "session": "local-resources", "sha256": "36ca4803873285aaeb7ec5a688d7687513ad97fc6be9ca79188bd3bbafdb55a3", "width": 1325, "height": 866, "stage": "Twenty existing containers loaded; healthy Redis selected.", "redactions": []},
+    {"file": "inspect.png", "session": "local-resources", "sha256": "14a010d3d1821c767f01b8769ce289948a9d214a4a8bca84244cf59389ea8bd4", "width": 1325, "height": 866, "stage": "Read-only Redis details, including IPv4 and IPv6 port bindings.", "redactions": []},
+    {"file": "actions.png", "session": "local-resources", "sha256": "5f65ee3b8626578125d782079d0903750249f33b7d376c9cc68617f210cbcf13", "width": 1325, "height": 866, "stage": "Contextual menu for the running Redis container. No action was selected.", "redactions": []},
+    {"file": "images.png", "session": "local-resources", "sha256": "b8bc5916e4cce63c3816e8a6acf828290d5f71a710ed816023cadc025002fc3b", "width": 1325, "height": 866, "stage": "Mailpit image selected, with one exited container shown as a consumer.", "redactions": []},
+    {"file": "disk-usage.png", "session": "local-resources", "sha256": "7d2c74c35049620140e7166d0e704c4872660910d76c70d6929338dbb6166861", "width": 1325, "height": 866, "stage": "Read-only Docker/Buildx disk usage. No prune was performed.", "redactions": []},
+    {"file": "compose-preview.png", "session": "local-compose", "sha256": "d6d5f2d90956c5685c86dcf5593653b36495516ea407ffb18e40b9a1a7d00615", "width": 1325, "height": 866, "captured_at": "2026-12-22T07:43:25.278818Z", "stage": "Read-only source preview of an existing local project.", "redactions": [{"region": [45, 54, 650, 74], "reason": "Local source path"}, {"region": [99, 126, 362, 146], "reason": "Unexpanded image variable"}, {"region": [99, 180, 254, 200], "reason": "Host port mapping"}]},
+    {"file": "compose-edit.png", "session": "local-compose", "sha256": "c4e305d1656b784bd1cb44bed7e7d7132a813d6f13deeba8e322cd4b8042cd85", "width": 1325, "height": 866, "captured_at": "2026-12-22T07:43:25.877828Z", "stage": "Unmodified existing local source opened in the editor; Save was not used.", "redactions": [{"region": [45, 54, 650, 74], "reason": "Local source path"}, {"region": [99, 126, 362, 146], "reason": "Unexpanded image variable"}, {"region": [99, 180, 254, 200], "reason": "Host port mapping"}]}
   ]
 }

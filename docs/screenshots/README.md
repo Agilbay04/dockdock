@@ -1,31 +1,18 @@
-# Key-feature gallery
+# Local dashboard screenshots
 
-Seven **dockdock v1.4.0** screenshots captured from native **GNOME Terminal**
-windows connected to the Local/default Docker engine. They show actual terminal
-pixels, not HTML mockups or reconstructed screens. Two capture sessions are
-represented:
+The five v1.5.0 resource views were captured from an actual **GNOME Terminal** window with dockdock connected to the existing Local/default Docker engine. Only read-only views and the Actions menu were opened. All 20 container IDs, lifecycle states, start/finish timestamps and restart counts were unchanged before and after the session. Counts, sizes and host CPU/RAM reflect the capture session, not benchmarks.
 
-- The five resource views show the owner's existing Docker data. Only read-only
-  views and the Actions menu were opened. Resource counts, sizes and host CPU/RAM
-  are observations at that time, not benchmarks.
-- The Compose preview and editor show an **isolated neutral sample file**,
-  attached through isolated application configuration. The editor screenshot
-  contains an unsaved change that was discarded. The private scratch source
-  path is covered by an opaque redaction in each image; the rest of the pixels
-  are unchanged.
+- [Containers](containers.png): the running, healthy Redis container is selected.
+- [Disk Usage](disk-usage.png): Docker/Buildx-reported sizes and reclaimable space; no prune was performed.
+- [Actions](actions.png): available and unavailable actions for the running Redis container; no action was selected.
+- [Images](images.png): tagged image rows with Mailpit selected and one exited container shown as a consumer.
+- [Inspect](inspect.png): read-only Redis identity, image, running/healthy state and IPv4/IPv6 port bindings.
 
-No lifecycle, build, pull/push, or prune operation was submitted in either
-session. Container identity, state, start/finish times and restart counts were
-compared before and after each session and remained unchanged. No user Compose
-source, logs, environment values, credentials or private endpoints were
-captured. Screenshot details and per-image hashes are recorded in the manifest.
+## Compose source views — v1.5.0
 
-- [Containers](containers.png): existing containers, with the running, healthy ceki-ceki container selected.
-- [Disk Usage](disk-usage.png): Docker-reported resource sizes and reclaimable space; the prune button is visible but was not invoked.
-- [Compose preview](compose-preview.png): read-only preview of a neutral sample file.
-- [Compose editor](compose-edit.png): the same sample with an unsaved change; no Save or deployment was performed.
-- [Actions](actions.png): enabled and disabled actions for the running ceki-ceki container; not evidence of executing an operation.
-- [Images](images.png): tagged image rows, with Mailpit selected and used by its existing exited container.
-- [Inspect](inspect.png): read-only ceki-ceki identity, public image reference, running/healthy state and loopback port.
+Both views show an existing local Compose project in GNOME Terminal. Private source details are redacted. No changes were made or saved.
 
-[Image hashes and capture provenance](captures.json) · [Project README](../../README.md)
+- [Compose preview](compose-preview.png): read-only source preview.
+- [Compose editor](compose-edit.png): the same source opened in the editor before any changes.
+
+[Image hashes and provenance](captures.json) · [SSH Compose gallery](compose-ssh/README.md) · [Project README](../../README.md)

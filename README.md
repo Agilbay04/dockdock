@@ -96,17 +96,17 @@ The CI matrix covers native Linux/macOS unit, race, vet and offline installer ch
 
 ### SSH Compose in v1.5.0
 
-**Attach directory** reviews the named SSH server and ordered Compose files. Cancel is selected by default; approval registers private metadata without uploading files or changing Docker resources.
+**Attach directory** opens a form for an existing directory on the selected SSH server. The screenshot shows the form before submission; approved Attach registers private metadata without uploading files or changing Docker resources.
 
-![SSH Attach review with Cancel selected](docs/screenshots/compose-ssh/01-attach-review.png)
+![SSH Attach directory form before submission](docs/screenshots/compose-ssh/01-attach-form.png)
 
-[See all four SSH Compose screenshots](docs/screenshots/compose-ssh/README.md), captured from the Linux candidate in an isolated PTY with synthetic Docker and SSH responses.
+[See all four SSH Compose screenshots](docs/screenshots/compose-ssh/README.md), captured directly from GNOME Terminal using an existing SSH context. Private paths are redacted.
 
-### Historical v1.4.0 gallery
+### Local dashboard in v1.5.0
 
-Seven screenshots of **dockdock v1.4.0** captured directly from GNOME Terminal. The five Docker resource views show the owner's existing local resources; the Compose preview and editor use a neutral sample source. Counts and host CPU/RAM are observations from the resource-view session. [Capture index](docs/screenshots/README.md).
+Captured directly from GNOME Terminal with the existing local Docker resources. Counts and host CPU/RAM reflect the capture session. [Capture index](docs/screenshots/README.md).
 
-**Containers** — the live inventory with the running, healthy ceki-ceki container selected.
+**Containers** — the live inventory with the running, healthy Redis container selected.
 
 ![Containers dashboard in a native terminal](docs/screenshots/containers.png)
 
@@ -114,18 +114,18 @@ Seven screenshots of **dockdock v1.4.0** captured directly from GNOME Terminal. 
 
 ![Read-only Disk Usage snapshot](docs/screenshots/disk-usage.png)
 
-**Compose source preview** — inspect a neutral Compose file before editing; its private scratch path is redacted.
+**Compose source preview** — read-only preview of an existing local project. Private source details are redacted.
 
 ![Compose source preview](docs/screenshots/compose-preview.png)
 
-**Compose source editor** — an unsaved change in the same sample; saving is explicit and does not apply the project.
+**Compose source editor** — the same project opened for editing. No text was changed or saved.
 
-![Compose source editor with an unsaved change](docs/screenshots/compose-edit.png)
+![Compose source editor before any changes](docs/screenshots/compose-edit.png)
 
 <details>
 <summary>Actions, Images and Inspect</summary>
 
-**Actions** — available and disabled actions for a running container; this is a menu, not an executed operation.
+**Actions** — available and disabled actions for the running Redis container; this is a menu, not an executed operation.
 
 ![Contextual Actions menu](docs/screenshots/actions.png)
 
@@ -133,7 +133,7 @@ Seven screenshots of **dockdock v1.4.0** captured directly from GNOME Terminal. 
 
 ![Images view and usage summary](docs/screenshots/images.png)
 
-**Inspect** — read-only ceki-ceki identity, image, running/healthy state and loopback port.
+**Inspect** — read-only Redis identity, image, running/healthy state and published port bindings.
 
 ![Container Inspect view](docs/screenshots/inspect.png)
 
